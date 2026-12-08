@@ -1,0 +1,18 @@
+{
+  "name": "mardonio-pos",
+  "version": "1.0.0",
+  "description": "POS Tablet para Mardonio Chicharronería Café con impresión ESC/POS por LAN",
+  "main": "www/scripts/app.js",
+  "scripts": {
+    "sync": "npx cap sync android"
+  },
+  "keywords": ["pos", "capacitor", "escpos", "mardonio"],
+  "author": "Mardonio Café",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@capacitor/android": "^8.6.2",
+    "@capacitor/cli": "^8.6.2",
+    "@capacitor/core": "^8.6.2"
+  }
+}

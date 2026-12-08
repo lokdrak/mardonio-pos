@@ -1,0 +1,181 @@
+/* Vista Salón: Mapa visual de mesas */
+.salon-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.salon-title-block h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  color: var(--gold-bright);
+}
+
+.salon-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 4px;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.legend-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-right: 4px;
+}
+
+.salon-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tables-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.table-card {
+  position: relative;
+  border-radius: 18px;
+  padding: 14px;
+  border: 2px solid var(--table-free-border);
+  background: var(--table-free-bg);
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.table-card:active {
+  transform: scale(0.97);
+}
+
+.table-card[data-status="libre"] {
+  background: var(--table-free-bg);
+  border-color: var(--table-free-border);
+  color: var(--table-free-accent);
+}
+
+.table-card[data-status="esperando_atencion"] {
+  background: var(--table-waiting-bg);
+  border-color: var(--table-waiting-border);
+  color: var(--table-waiting-accent);
+}
+
+.table-card[data-status="esperando_pedido"] {
+  background: var(--table-kitchen-bg);
+  border-color: var(--table-kitchen-border);
+  color: var(--table-kitchen-accent);
+}
+
+.table-card[data-status="servida"] {
+  background: var(--table-served-bg);
+  border-color: var(--table-served-border);
+  color: var(--table-served-accent);
+}
+
+.table-card.is-alert {
+  border-color: var(--table-alert) !important;
+  background: var(--table-alert-bg) !important;
+  color: var(--table-alert) !important;
+  animation: pulse-alert 1.4s infinite;
+}
+
+.table-card-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.table-badge {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.06);
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+.table-card.is-alert .table-badge {
+  background: var(--table-alert);
+  color: #ffffff;
+}
+
+.table-svg-wrap {
+  width: 72px;
+  height: 72px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.table-svg-wrap svg {
+  width: 100%;
+  height: 100%;
+}
+
+.table-timer {
+  font-variant-numeric: tabular-nums;
+  font-size: 1.35rem;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  min-height: 28px;
+}
+
+.table-meta-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.8rem;
+  color: var(--muted);
+  border-top: 1px dashed var(--border-gold);
+  padding-top: 6px;
+}
+
+.table-total-pill {
+  font-weight: 800;
+  color: var(--gold-bright);
+}
+
+.table-quick-btn {
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 9px;
+  border: 1px solid currentColor;
+  background: transparent;
+  color: inherit;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+@media (max-width: 900px) {
+  .tables-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .tables-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

@@ -1,0 +1,222 @@
+/**
+ * Vista Salón: Íconos visuales de mesas, cronómetros en vivo y alertas de tiempo.
+ */
+import { createEmptyTable, getAll, getSettings, putRecord } from '../services/db-service.js';
+import { clearAlertCooldown, playTapFeedback, triggerAlertWithCooldown } from '../services/alarm-service.js';
+import { escapeHtml, formatElapsed, formatMoney, showToast } from '../utils/ui-utils.js';
+
+const STATUS_LABELS = {
+  libre: 'Libre',
+  esperando_atencion: 'Sin atender',
+  esperando_pedido: 'En cocina',
+  servida: 'Servida',
+};
+
+function tableSvgIcon() {
+  return `
+    <svg viewBox="0 0 80 80" fill="none" aria-hidden="true">
+      <rect x="24" y="6" width="32" height="10" rx="4" fill="currentColor" opacity="0.28"/>
+      <rect x="24" y="64" width="32" height="10" rx="4" fill="currentColor" opacity="0.28"/>
+      <rect x="6" y="24" width="10" height="32" rx="4" fill="currentColor" opacity="0.28"/>
+      <rect x="64" y="24" width="10" height="32" rx="4" fill="currentColor" opacity="0.28"/>
+      <rect x="18" y="18" width="44" height="44" rx="12" fill="currentColor" opacity="0.16" stroke="currentColor" stroke-width="3"/>
+      <circle cx="40" cy="40" r="8" fill="currentColor" opacity="0.4"/>
+    </svg>
+  `;
+}
+
+export function evaluateTableTiming(table, settings, now = Date.now()) {
+  if (table.status === 'esperando_atencion' && table.seatedAt) {
+    const elapsedMs = Math.max(0, now - table.seatedAt);
+    const limitMs = (Number(settings.warnWaitMinutes) || 3) * 60000;
+    return {
+      elapsedMs,
+      isAlert: elapsedMs >= limitMs,
+      alertType: 'wait',
+      alertMessage: `${table.label} lleva ${Math.floor(elapsedMs / 60000)}m sin atender`,
+    };
+  }
+  if (table.status === 'esperando_pedido' && table.orderSentAt) {
+    const elapsedMs = Math.max(0, now - table.orderSentAt);
+    const limitMs = (Number(settings.warnKitchenMinutes) || 12) * 60000;
+    return {
+      elapsedMs,
+      isAlert: elapsedMs >= limitMs,
+      alertType: 'kitchen',
+      alertMessage: `${table.label} lleva ${Math.floor(elapsedMs / 60000)}m en cocina`,
+    };
+  }
+  return { elapsedMs: 0, isAlert: false, alertType: null, alertMessage: '' };
+}
+
+function getTableTotal(table) {
+  return (table.items || []).reduce((s, it) => s + (Number(it.price) || 0) * (Number(it.qty) || 1), 0);
+}
+
+export async function renderTablesView({ container, onOpenTablePos, onOpenTakeaway }) {
+  const [tablesRaw, settings] = await Promise.all([getAll('tables'), getSettings()]);
+  const tables = tablesRaw.sort((a, b) => (a.number || 0) - (b.number || 0));
+  const now = Date.now();
+
+  const cardsHtml = tables.map((t) => {
+    const timing = evaluateTableTiming(t, settings, now);
+    const total = getTableTotal(t);
+    const showTimer = t.status === 'esperando_atencion' || t.status === 'esperando_pedido';
+    const badgeText = timing.isAlert
+      ? (timing.alertType === 'wait' ? 'ATENDER YA' : 'APURAR COCINA')
+      : STATUS_LABELS[t.status] || 'Libre';
+
+    return `
+      <div class="table-card ${timing.isAlert ? 'is-alert' : ''}"
+        data-table-id="${escapeHtml(t.id)}"
+        data-status="${escapeHtml(t.status)}">
+        <div class="table-card-top">
+          <span>${escapeHtml(t.label)}</span>
+          <span class="table-badge" data-badge-for="${escapeHtml(t.id)}">${escapeHtml(badgeText)}</span>
+        </div>
+
+        <div class="table-svg-wrap">${tableSvgIcon()}</div>
+
+        <div class="table-timer" data-timer-for="${escapeHtml(t.id)}">
+          ${showTimer ? formatElapsed(timing.elapsedMs) : (t.status === 'servida' ? 'Servida' : 'Disponible')}
+        </div>
+
+        <div class="table-meta-row">
+          <span>${(t.items || []).reduce((n, it) => n + (Number(it.qty) || 1), 0)} ítems</span>
+          <span class="table-total-pill">${total > 0 ? formatMoney(total) : '—'}</span>
+        </div>
+
+        ${t.status === 'esperando_pedido' ? `
+          <button type="button" class="table-quick-btn" data-quick-serve="${escapeHtml(t.id)}">
+            Marcar Entregado
+          </button>
+        ` : ''}
+      </div>
+    `;
+  }).join('');
+
+  container.innerHTML = `
+    <div class="salon-header">
+      <div class="salon-title-block">
+        <h2>Salón de Mesas</h2>
+        <div class="salon-legend">
+          <span><i class="legend-dot" style="background:var(--table-free-accent);"></i>Libre (1 toque = llegó cliente)</span>
+          <span><i class="legend-dot" style="background:var(--table-waiting-border);"></i>Sin atender (${settings.warnWaitMinutes}m)</span>
+          <span><i class="legend-dot" style="background:var(--table-kitchen-border);"></i>En cocina (${settings.warnKitchenMinutes}m)</span>
+          <span><i class="legend-dot" style="background:var(--table-served-border);"></i>Servida</span>
+        </div>
+      </div>
+      <div class="salon-actions">
+        <button type="button" id="btn-open-takeaway" class="btn-brass">Para Llevar / Barra</button>
+      </div>
+    </div>
+    <div class="tables-grid">${cardsHtml}</div>
+  `;
+
+  container.querySelector('#btn-open-takeaway')?.addEventListener('click', () => {
+    onOpenTakeaway();
+  });
+
+  container.onclick = async (e) => {
+    const quickServeBtn = e.target.closest('[data-quick-serve]');
+    if (quickServeBtn) {
+      e.stopPropagation();
+      const tId = quickServeBtn.dataset.quickServe;
+      const target = tables.find((t) => t.id === tId);
+      if (!target) return;
+      target.status = 'servida';
+      target.servedAt = Date.now();
+      clearAlertCooldown(`kitchen-${target.id}`);
+      await putRecord('tables', target);
+      showToast(`${target.label} marcada como servida`);
+      await renderTablesView({ container, onOpenTablePos, onOpenTakeaway });
+      return;
+    }
+
+    const card = e.target.closest('.table-card');
+    if (!card) return;
+    const tableId = card.dataset.tableId;
+    const table = tables.find((t) => t.id === tableId);
+    if (!table) return;
+
+    if (table.status === 'libre') {
+      table.status = 'esperando_atencion';
+      table.seatedAt = Date.now();
+      table.orderSentAt = null;
+      table.servedAt = null;
+      table.items = [];
+      await putRecord('tables', table);
+      if (settings.soundEnabled) playTapFeedback();
+      showToast(`${table.label} ocupada — cronómetro iniciado`);
+      await renderTablesView({ container, onOpenTablePos, onOpenTakeaway });
+      return;
+    }
+
+    onOpenTablePos(table.id);
+  };
+}
+
+export async function tickGlobalTimers({ alertBarEl, alertListEl, onJumpToTable }) {
+  const [tables, settings] = await Promise.all([getAll('tables'), getSettings()]);
+  const now = Date.now();
+  const activeAlerts = [];
+
+  for (const t of tables) {
+    const timing = evaluateTableTiming(t, settings, now);
+    const timerNode = document.querySelector(`[data-timer-for="${t.id}"]`);
+    if (timerNode && (t.status === 'esperando_atencion' || t.status === 'esperando_pedido')) {
+      timerNode.textContent = formatElapsed(timing.elapsedMs);
+    }
+
+    const cardNode = document.querySelector(`.table-card[data-table-id="${t.id}"]`);
+    const badgeNode = document.querySelector(`[data-badge-for="${t.id}"]`);
+    if (cardNode) {
+      cardNode.classList.toggle('is-alert', timing.isAlert);
+    }
+    if (badgeNode && timing.isAlert) {
+      badgeNode.textContent = timing.alertType === 'wait' ? 'ATENDER YA' : 'APURAR COCINA';
+    }
+
+    if (timing.isAlert) {
+      activeAlerts.push({ table: t, timing });
+      triggerAlertWithCooldown(`${timing.alertType}-${t.id}`, timing.alertType, settings.soundEnabled);
+    }
+  }
+
+  const posTimerPill = document.getElementById('pos-active-timer-pill');
+  if (posTimerPill && posTimerPill.dataset.tableId) {
+    const activeTable = tables.find((t) => t.id === posTimerPill.dataset.tableId);
+    if (activeTable) {
+      const timing = evaluateTableTiming(activeTable, settings, now);
+      if (activeTable.status === 'esperando_atencion' || activeTable.status === 'esperando_pedido') {
+        posTimerPill.textContent = `${STATUS_LABELS[activeTable.status]} · ${formatElapsed(timing.elapsedMs)}`;
+        posTimerPill.classList.toggle('is-alert', timing.isAlert);
+      }
+    }
+  }
+
+  if (alertBarEl && alertListEl) {
+    if (activeAlerts.length === 0) {
+      alertBarEl.hidden = true;
+      alertListEl.innerHTML = '';
+    } else {
+      alertBarEl.hidden = false;
+      alertListEl.innerHTML = activeAlerts.map(({ table, timing }) => `
+        <button type="button" class="alert-chip-btn" data-alert-table="${escapeHtml(table.id)}">
+          ${escapeHtml(timing.alertMessage)}
+        </button>
+      `).join('');
+      alertListEl.onclick = (e) => {
+        const btn = e.target.closest('[data-alert-table]');
+        if (btn) onJumpToTable(btn.dataset.alertTable);
+      };
+    }
+  }
+}
+
+export async function resetTableToFree(tableId) {
+  const num = Number(String(tableId).replace('mesa-', '')) || 1;
+  clearAlertCooldown(`wait-${tableId}`);
+  clearAlertCooldown(`kitchen-${tableId}`);
+  await putRecord('tables', createEmptyTable(num));
+}
