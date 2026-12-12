@@ -3,11 +3,11 @@
  */
 import { formatMoney } from '../utils/ui-utils.js';
 
-const CP858_MAP = {
+const CP850_MAP = {
   á: 0xa0, é: 0x82, í: 0xa1, ó: 0xa2, ú: 0xa3,
   Á: 0xb5, É: 0x90, Í: 0xd6, Ó: 0xe0, Ú: 0xe9,
   ñ: 0xa4, Ñ: 0xa5, ü: 0x81, Ü: 0x9a,
-  '¡': 0xad, '¿': 0xa8, '°': 0xf8, '€': 0xd5,
+  '¡': 0xad, '¿': 0xa8, '°': 0xf8, '€': 0x45,
   '·': 0xfa, '–': 0x2d, '—': 0x2d,
 };
 
@@ -18,8 +18,8 @@ function getCols(paperWidth) {
 function encodeText(str) {
   const bytes = [];
   for (const ch of String(str ?? '')) {
-    if (Object.prototype.hasOwnProperty.call(CP858_MAP, ch)) {
-      bytes.push(CP858_MAP[ch]);
+    if (Object.prototype.hasOwnProperty.call(CP850_MAP, ch)) {
+      bytes.push(CP850_MAP[ch]);
     } else {
       const code = ch.charCodeAt(0);
       bytes.push(code >= 0x20 && code <= 0x7e ? code : 0x3f);
@@ -90,7 +90,7 @@ function formatDateTime(isoOrMs) {
 
 class EscPosEncoder {
   constructor() {
-    this.buf = [0x1b, 0x40, 0x1b, 0x74, 0x13]; // ESC @ + ESC t 19 (CP858)
+    this.buf = [0x1b, 0x40, 0x1b, 0x74, 0x02]; // ESC @ + ESC t 2 (Page 2 PC850)
     this.preview = [];
   }
   align(mode) {
@@ -112,14 +112,20 @@ class EscPosEncoder {
     this.preview.push(text);
     return this;
   }
-  feed(n = 3) {
-    this.buf.push(0x1b, 0x64, n);
+  feedLines(count = 5) {
+    for (let i = 0; i < count; i++) {
+      this.buf.push(0x0a);
+    }
+    return this;
+  }
+  beep(times = 2, duration = 2) {
+    this.buf.push(0x1b, 0x42, times, duration); // ESC B: pitido en cocina
     return this;
   }
   cut(autoCut = true) {
-    this.feed(4);
+    this.feedLines(5);
     if (autoCut) {
-      this.buf.push(0x1d, 0x56, 0x42, 0x03);
+      this.buf.push(0x1d, 0x56, 0x42, 0x00); // GS V 66 0: corte parcial con avance
     }
     return this;
   }
@@ -137,18 +143,21 @@ export function buildKitchenTicket({
   paperWidth = 80,
   isAddition = false,
   autoCut = true,
+  beep = true,
 }) {
   const cols = getCols(paperWidth);
-  const sep = '='.repeat(cols);
   const dash = '-'.repeat(cols);
   const enc = new EscPosEncoder();
+  const now = new Date();
+  const timeOnly = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 
   enc.align('center').bold(true).size('double');
   enc.line(isAddition ? 'ADICION COCINA' : 'COMANDA COCINA');
   enc.line(String(tableLabel || 'MESA').toUpperCase());
+  enc.line(timeOnly);
   enc.size('normal').bold(false).align('left');
-  enc.line(sep);
-  enc.line(padLine('Hora:', formatDateTime(Date.now()), cols));
+  enc.line(dash);
+  enc.line(padLine('Fecha/Hora:', formatDateTime(now), cols));
   enc.line(dash);
 
   for (const item of items) {
@@ -176,9 +185,10 @@ export function buildKitchenTicket({
     enc.line('');
   }
 
-  enc.line(sep);
+  enc.line(dash);
   enc.align('center').line('Mardonio Chicharroneria Cafe');
   enc.cut(autoCut);
+  if (beep) enc.beep(2, 2);
   return enc.build();
 }
 
@@ -259,23 +269,35 @@ export function buildCustomerReceipt({
   return enc.build();
 }
 
-export function buildTestTicket({ printerHost, printerPort, paperWidth = 80, autoCut = true }) {
+export function buildTestTicket({
+  printerHost,
+  printerPort,
+  paperWidth = 80,
+  autoCut = true,
+  mode = 'rawbt',
+}) {
   const cols = getCols(paperWidth);
-  const sep = '='.repeat(cols);
+  const dash = '-'.repeat(cols);
   const enc = new EscPosEncoder();
 
   enc.align('center').bold(true).size('double');
   enc.line('MARDONIO POS');
   enc.size('normal').bold(false);
-  enc.line('Prueba de Impresion LAN');
-  enc.line(sep);
+  enc.line(mode === 'lan' ? 'Prueba de Impresion LAN' : 'Prueba RawBT (ESC/POS)');
+  enc.line(dash);
   enc.align('left');
-  enc.line(padLine('IP:', printerHost, cols));
-  enc.line(padLine('Puerto:', String(printerPort), cols));
+  enc.line(padLine('Modo:', mode === 'lan' ? 'LAN TCP:9100' : 'RawBT Base64', cols));
+  if (mode === 'lan') {
+    enc.line(padLine('IP:', printerHost, cols));
+    enc.line(padLine('Puerto:', String(printerPort), cols));
+  }
+  enc.line(padLine('Modelo:', 'Rongta RP326 80mm', cols));
   enc.line(padLine('Papel:', `${paperWidth} mm (${cols} cols)`, cols));
   enc.line(padLine('Fecha:', formatDateTime(Date.now()), cols));
-  enc.line(sep);
+  enc.line('PC850: Ñandú · Ají · Café · Sánguche');
+  enc.line(dash);
   enc.align('center').line('Conexion ESC/POS OK');
   enc.cut(autoCut);
+  enc.beep(2, 2);
   return enc.build();
 }

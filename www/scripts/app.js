@@ -30,11 +30,16 @@ function updatePrinterPill(settings) {
   const text = document.getElementById('printer-status-text');
   if (!pill || !dot || !text) return;
 
+  const mode = settings?.printerMode || 'rawbt';
+  if (mode === 'rawbt') {
+    dot.className = 'printer-dot ok';
+    text.textContent = 'RawBT';
+    return;
+  }
+
   const isNative = isNativePrinterAvailable();
   dot.className = `printer-dot ${isNative ? 'ok' : ''}`;
-  text.textContent = isNative
-    ? `LAN ${settings.printerHost}`
-    : `Web · ${settings.printerHost}`;
+  text.textContent = isNative ? '2 LAN' : 'Web · LAN';
 }
 
 async function navigateTo(view, tableId = null) {

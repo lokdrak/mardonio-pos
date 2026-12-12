@@ -201,9 +201,16 @@
 
 .menu-admin-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   padding: 8px 0;
   border-bottom: 1px solid var(--border-subtle);
+}
+
+@media (max-width: 520px) {
+  .pay-methods-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }

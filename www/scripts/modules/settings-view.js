@@ -1,5 +1,5 @@
 /**
- * Vista Ajustes: Impresora LAN, cronómetros/alertas de salón y edición rápida de carta.
+ * Vista Ajustes: 2 Impresoras LAN (Cocina + Recepción), cronómetros/alertas y carta rápida.
  */
 import { MENU_CATEGORIES } from '../data/menu-seed.js';
 import { playKitchenAlert, playWaitAlert } from '../services/alarm-service.js';
@@ -8,42 +8,65 @@ import { buildTestTicket } from '../services/escpos-builder.js';
 import { printEscPosPayload, testPrinterConnection } from '../services/printer-service.js';
 import { escapeHtml, formatMoney, showToast } from '../utils/ui-utils.js';
 
+function renderPrinterBox({ idPrefix, title, host, port, paperWidth }) {
+  return `
+    <div class="card-box">
+      <h3>${escapeHtml(title)}</h3>
+      <div class="form-row">
+        <label for="${idPrefix}-host">IP en la red Wi-Fi / LAN</label>
+        <input id="${idPrefix}-host" type="text" class="form-input" value="${escapeHtml(host)}">
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+        <div class="form-row">
+          <label for="${idPrefix}-port">Puerto TCP</label>
+          <input id="${idPrefix}-port" type="number" class="form-input" value="${Number(port) || 9100}">
+        </div>
+        <div class="form-row">
+          <label for="${idPrefix}-paper">Ancho papel</label>
+          <select id="${idPrefix}-paper" class="form-input">
+            <option value="80" ${Number(paperWidth) === 80 ? 'selected' : ''}>80 mm (48 cols)</option>
+            <option value="58" ${Number(paperWidth) === 58 ? 'selected' : ''}>58 mm (32 cols)</option>
+          </select>
+        </div>
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+        <button type="button" class="btn-secondary" data-test-tcp="${idPrefix}">Probar Conexión</button>
+        <button type="button" class="btn-brass" data-test-print="${idPrefix}">Imprimir Prueba</button>
+      </div>
+    </div>
+  `;
+}
+
 export async function renderSettingsView({ container, onThemeChange, onSettingsUpdated }) {
   const [settings, menuItems] = await Promise.all([getSettings(), getAll('menu_items')]);
 
   container.innerHTML = `
     <div class="panel-grid">
-      <div class="card-box">
-        <h3>Impresora Térmica LAN</h3>
-        <div class="form-row">
-          <label for="cfg-host">IP de la impresora en la red Wi-Fi / LAN</label>
-          <input id="cfg-host" type="text" class="form-input" value="${escapeHtml(settings.printerHost)}">
-        </div>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
-          <div class="form-row">
-            <label for="cfg-port">Puerto TCP</label>
-            <input id="cfg-port" type="number" class="form-input" value="${Number(settings.printerPort) || 9100}">
-          </div>
-          <div class="form-row">
-            <label for="cfg-paper">Ancho de papel</label>
-            <select id="cfg-paper" class="form-input">
-              <option value="80" ${Number(settings.paperWidth) === 80 ? 'selected' : ''}>80 mm (48 cols)</option>
-              <option value="58" ${Number(settings.paperWidth) === 58 ? 'selected' : ''}>58 mm (32 cols)</option>
-            </select>
-          </div>
-        </div>
-        <label style="display:flex; align-items:center; gap:8px; margin-bottom:12px; font-size:0.88rem;">
-          <input id="cfg-autocut" type="checkbox" ${settings.autoCut ? 'checked' : ''}>
-          <span>Corte automático de papel al finalizar ticket</span>
-        </label>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-          <button type="button" id="btn-test-tcp" class="btn-secondary">Probar Conexión</button>
-          <button type="button" id="btn-test-print" class="btn-brass">Imprimir Prueba</button>
-        </div>
-      </div>
+      ${renderPrinterBox({
+        idPrefix: 'cfg-k',
+        title: 'Impresora 1: Cocina (Comandas)',
+        host: settings.kitchenPrinterHost,
+        port: settings.kitchenPrinterPort,
+        paperWidth: settings.kitchenPaperWidth,
+      })}
+
+      ${renderPrinterBox({
+        idPrefix: 'cfg-r',
+        title: 'Impresora 2: Recepción (Boletas)',
+        host: settings.receiptPrinterHost,
+        port: settings.receiptPrinterPort,
+        paperWidth: settings.receiptPaperWidth,
+      })}
 
       <div class="card-box">
-        <h3>Salón, Cronómetros y Alertas</h3>
+        <h3>Salón, Cronómetros e Impresión</h3>
+        <div class="form-row">
+          <label for="cfg-printer-mode">Modo de impresión térmica</label>
+          <select id="cfg-printer-mode" class="form-input">
+            <option value="rawbt" ${(settings.printerMode || 'rawbt') === 'rawbt' ? 'selected' : ''}>RawBT (Recomendado · Tablet/APK)</option>
+            <option value="lan" ${settings.printerMode === 'lan' ? 'selected' : ''}>LAN TCP:9100 (Solo APK)</option>
+          </select>
+        </div>
         <div class="form-row">
           <label for="cfg-tables">Cantidad de mesas en salón (1–20)</label>
           <input id="cfg-tables" type="number" min="1" max="20" class="form-input" value="${Number(settings.tableCount) || 8}">
@@ -58,9 +81,13 @@ export async function renderSettingsView({ container, onThemeChange, onSettingsU
             <input id="cfg-kitchen-min" type="number" min="1" max="90" class="form-input" value="${Number(settings.warnKitchenMinutes) || 12}">
           </div>
         </div>
+        <label style="display:flex; align-items:center; gap:8px; margin-bottom:8px; font-size:0.88rem;">
+          <input id="cfg-autocut" type="checkbox" ${settings.autoCut ? 'checked' : ''}>
+          <span>Corte automático de papel al finalizar ticket</span>
+        </label>
         <label style="display:flex; align-items:center; gap:8px; margin-bottom:10px; font-size:0.88rem;">
           <input id="cfg-sound" type="checkbox" ${settings.soundEnabled ? 'checked' : ''}>
-          <span>Activar alertas sonoras en tablet</span>
+          <span>Activar alertas sonoras en tablet/teléfono</span>
         </label>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px;">
           <button type="button" id="btn-sound-wait" class="btn-secondary">Probar Alerta Mesa</button>
@@ -71,7 +98,7 @@ export async function renderSettingsView({ container, onThemeChange, onSettingsU
 
       <div class="card-box" style="grid-column: 1 / -1;">
         <h3>Carta Rápida (Disponibilidad y Precios)</h3>
-        <div style="display:grid; grid-template-columns:2fr 1fr 1fr auto; gap:8px; margin-bottom:12px;">
+        <div class="new-prod-form-grid">
           <input id="new-prod-name" type="text" class="form-input" placeholder="Nuevo plato o bebida">
           <input id="new-prod-price" type="number" step="0.5" min="0" class="form-input" placeholder="Precio S/">
           <select id="new-prod-cat" class="form-input">
@@ -103,9 +130,13 @@ export async function renderSettingsView({ container, onThemeChange, onSettingsU
 
   const collectSettingsFromForm = () => ({
     ...settings,
-    printerHost: container.querySelector('#cfg-host').value.trim() || '192.168.1.200',
-    printerPort: Number(container.querySelector('#cfg-port').value) || 9100,
-    paperWidth: Number(container.querySelector('#cfg-paper').value) || 80,
+    printerMode: container.querySelector('#cfg-printer-mode').value || 'rawbt',
+    kitchenPrinterHost: container.querySelector('#cfg-k-host').value.trim() || '192.168.1.200',
+    kitchenPrinterPort: Number(container.querySelector('#cfg-k-port').value) || 9100,
+    kitchenPaperWidth: Number(container.querySelector('#cfg-k-paper').value) || 80,
+    receiptPrinterHost: container.querySelector('#cfg-r-host').value.trim() || '192.168.1.201',
+    receiptPrinterPort: Number(container.querySelector('#cfg-r-port').value) || 9100,
+    receiptPaperWidth: Number(container.querySelector('#cfg-r-paper').value) || 80,
     autoCut: container.querySelector('#cfg-autocut').checked,
     tableCount: Number(container.querySelector('#cfg-tables').value) || 8,
     warnWaitMinutes: Number(container.querySelector('#cfg-wait-min').value) || 3,
@@ -141,17 +172,21 @@ export async function renderSettingsView({ container, onThemeChange, onSettingsU
       return;
     }
 
-    if (e.target.closest('#btn-test-tcp')) {
+    const tcpBtn = e.target.closest('[data-test-tcp]');
+    if (tcpBtn) {
       const updated = await saveSettings(collectSettingsFromForm());
       onSettingsUpdated(updated);
+      const isReceipt = tcpBtn.dataset.testTcp === 'cfg-r';
+      const host = isReceipt ? updated.receiptPrinterHost : updated.kitchenPrinterHost;
+      const port = isReceipt ? updated.receiptPrinterPort : updated.kitchenPrinterPort;
       try {
-        const res = await testPrinterConnection(updated.printerHost, updated.printerPort);
+        const res = await testPrinterConnection(host, port);
         if (res.simulated) {
           showToast(res.message, 'info', 3500);
         } else if (res.reachable) {
-          showToast(`Impresora conectada (${res.latencyMs || 0} ms)`);
+          showToast(`${isReceipt ? 'Recepción' : 'Cocina'} conectada (${res.latencyMs || 0} ms)`);
         } else {
-          showToast('Impresora no responde en esa IP/puerto', 'error');
+          showToast(`No responde ${host}:${port}`, 'error');
         }
       } catch (err) {
         showToast(err?.message || 'Error probando conexión', 'error');
@@ -159,16 +194,25 @@ export async function renderSettingsView({ container, onThemeChange, onSettingsU
       return;
     }
 
-    if (e.target.closest('#btn-test-print')) {
+    const printBtn = e.target.closest('[data-test-print]');
+    if (printBtn) {
       const updated = await saveSettings(collectSettingsFromForm());
       onSettingsUpdated(updated);
+      const isReceipt = printBtn.dataset.testPrint === 'cfg-r';
+      const host = isReceipt ? updated.receiptPrinterHost : updated.kitchenPrinterHost;
+      const port = isReceipt ? updated.receiptPrinterPort : updated.kitchenPrinterPort;
+      const paperWidth = isReceipt ? updated.receiptPaperWidth : updated.kitchenPaperWidth;
       const payload = buildTestTicket({
-        printerHost: updated.printerHost,
-        printerPort: updated.printerPort,
-        paperWidth: updated.paperWidth,
+        printerHost: host,
+        printerPort: port,
+        paperWidth,
         autoCut: updated.autoCut,
+        mode: updated.printerMode,
       });
-      await printEscPosPayload(payload, 'Ticket de Prueba LAN');
+      await printEscPosPayload(payload, {
+        target: isReceipt ? 'receipt' : 'kitchen',
+        previewTitle: `Prueba ${isReceipt ? 'Recepción' : 'Cocina'}`,
+      });
       return;
     }
 

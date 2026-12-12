@@ -5,6 +5,7 @@ import { STORE_INFO } from '../data/menu-seed.js';
 import { addRecord, getSettings } from '../services/db-service.js';
 import { buildCustomerReceipt } from '../services/escpos-builder.js';
 import { printEscPosPayload } from '../services/printer-service.js';
+import { openWhatsAppReceipt } from '../services/whatsapp-service.js';
 import { escapeHtml, formatMoney, showToast } from '../utils/ui-utils.js';
 
 export function openCheckoutModal({ table }) {
@@ -19,6 +20,8 @@ export function openCheckoutModal({ table }) {
     let mixCash = 0;
     let mixDigital = subtotal;
     let printReceipt = true;
+    let sendWhatsapp = false;
+    let whatsappPhone = '';
 
     const getTotal = () => Math.max(0, subtotal - discount);
 
@@ -103,9 +106,20 @@ export function openCheckoutModal({ table }) {
           </div>
         ` : ''}
 
+        <div class="form-row" style="margin-bottom:4px;">
+          <label for="chk-wa-phone">WhatsApp cliente (9 dígitos, opcional)</label>
+          <input id="chk-wa-phone" type="tel" maxlength="12" class="form-input"
+            placeholder="Ej. 987654321 (o deja vacío para elegir contacto)" value="${escapeHtml(whatsappPhone)}">
+        </div>
+
         <label style="display:flex; align-items:center; gap:8px; font-size:0.88rem; cursor:pointer;">
           <input id="chk-print-toggle" type="checkbox" ${printReceipt ? 'checked' : ''}>
-          <span>Imprimir ticket de consumo al cobrar</span>
+          <span>Imprimir boleta en Recepción</span>
+        </label>
+
+        <label style="display:flex; align-items:center; gap:8px; font-size:0.88rem; cursor:pointer;">
+          <input id="chk-wa-toggle" type="checkbox" ${sendWhatsapp ? 'checked' : ''}>
+          <span>Enviar comprobante por WhatsApp</span>
         </label>
 
         <button type="button" class="btn-primary" data-action="confirm" style="padding:13px;">
@@ -144,12 +158,21 @@ export function openCheckoutModal({ table }) {
         if (digInput) digInput.value = mixDigital.toFixed(2);
       } else if (e.target.id === 'chk-mix-dig') {
         mixDigital = Math.max(0, Number(e.target.value) || 0);
+      } else if (e.target.id === 'chk-wa-phone') {
+        whatsappPhone = e.target.value;
+        if (whatsappPhone.replace(/\D/g, '').length > 0 && !sendWhatsapp) {
+          sendWhatsapp = true;
+          const waToggle = modalCard.querySelector('#chk-wa-toggle');
+          if (waToggle) waToggle.checked = true;
+        }
       }
     });
 
     backdrop.addEventListener('change', (e) => {
       if (e.target.id === 'chk-print-toggle') {
         printReceipt = e.target.checked;
+      } else if (e.target.id === 'chk-wa-toggle') {
+        sendWhatsapp = e.target.checked;
       }
     });
 
@@ -236,11 +259,18 @@ export function openCheckoutModal({ table }) {
           const payload = buildCustomerReceipt({
             sale: saleRecord,
             storeInfo: STORE_INFO,
-            paperWidth: settings.paperWidth,
+            paperWidth: settings.receiptPaperWidth,
             isPreCheck: false,
             autoCut: settings.autoCut,
           });
-          await printEscPosPayload(payload, `Ticket #${newId}`);
+          await printEscPosPayload(payload, {
+            target: 'receipt',
+            previewTitle: `Boleta #${newId}`,
+          });
+        }
+
+        if (sendWhatsapp) {
+          openWhatsAppReceipt(saleRecord, STORE_INFO, whatsappPhone);
         }
 
         backdrop.remove();

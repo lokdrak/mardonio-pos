@@ -84,9 +84,9 @@ export async function renderPosView({ container, tableId, onBackToSalon }) {
               <span id="pos-active-timer-pill" class="pos-timer-pill ${timing.isAlert ? 'is-alert' : ''}"
                 data-table-id="${escapeHtml(table.id)}">${escapeHtml(timerText)}</span>
             </div>
-            ${!isTakeaway && items.length === 0 ? `
+            ${!isTakeaway && !items.some((it) => it.sentToKitchen) ? `
               <button type="button" id="pos-btn-free-table" class="btn-secondary" style="padding:7px 11px; color:var(--crimson);">
-                Liberar mesa
+                ✕ Cancelar mesa
               </button>
             ` : ''}
           </div>
@@ -178,18 +178,35 @@ export async function renderPosView({ container, tableId, onBackToSalon }) {
           </div>
         </aside>
       </div>
+      <button type="button" id="pos-mobile-fab" class="mobile-order-fab">
+        Comanda (${items.reduce((n, it) => n + (Number(it.qty) || 1), 0)}) · ${formatMoney(subtotal)}
+      </button>
     `;
   };
 
   paint();
 
   container.onclick = async (e) => {
+    if (e.target.closest('#pos-mobile-fab')) {
+      container.querySelector('.pos-order-pane')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+
     if (e.target.closest('#pos-btn-back')) {
       onBackToSalon();
       return;
     }
 
     if (e.target.closest('#pos-btn-free-table')) {
+      if (table.items.length > 0) {
+        const ok = await showConfirmModal({
+          title: `Cancelar ${table.label}`,
+          message: 'Hay ítems pendientes sin enviar a cocina. ¿Seguro que deseas cancelar y liberar la mesa?',
+          confirmText: 'Sí, liberar',
+          danger: true,
+        });
+        if (!ok) return;
+      }
       await resetTableToFree(table.id);
       showToast(`${table.label} liberada`);
       onBackToSalon();
@@ -320,12 +337,15 @@ export async function renderPosView({ container, tableId, onBackToSalon }) {
       const payload = buildKitchenTicket({
         tableLabel: table.label,
         items: pending,
-        paperWidth: settings.paperWidth,
+        paperWidth: settings.kitchenPaperWidth,
         isAddition,
         autoCut: settings.autoCut,
       });
 
-      await printEscPosPayload(payload, `Comanda · ${table.label}`);
+      await printEscPosPayload(payload, {
+        target: 'kitchen',
+        previewTitle: `Comanda · ${table.label}`,
+      });
       pending.forEach((it) => {
         it.sentToKitchen = true;
       });
@@ -362,11 +382,14 @@ export async function renderPosView({ container, tableId, onBackToSalon }) {
           total: subtotalPre,
         },
         storeInfo: STORE_INFO,
-        paperWidth: settings.paperWidth,
+        paperWidth: settings.receiptPaperWidth,
         isPreCheck: true,
         autoCut: settings.autoCut,
       });
-      await printEscPosPayload(payload, `Pre-cuenta · ${table.label}`);
+      await printEscPosPayload(payload, {
+        target: 'receipt',
+        previewTitle: `Pre-cuenta · ${table.label}`,
+      });
       return;
     }
 

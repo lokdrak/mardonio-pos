@@ -10,9 +10,13 @@ export const STORE_INFO = {
 };
 
 export const DEFAULT_SETTINGS = {
-  printerHost: '192.168.1.200',
-  printerPort: 9100,
-  paperWidth: 80,
+  printerMode: 'rawbt',
+  kitchenPrinterHost: '192.168.1.200',
+  kitchenPrinterPort: 9100,
+  kitchenPaperWidth: 80,
+  receiptPrinterHost: '192.168.1.201',
+  receiptPrinterPort: 9100,
+  receiptPaperWidth: 80,
   tableCount: 8,
   warnWaitMinutes: 3,
   warnKitchenMinutes: 12,

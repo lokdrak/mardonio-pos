@@ -84,7 +84,14 @@ export function createEmptyTable(number) {
 
 export async function getSettings() {
   const row = await getByKey('settings', 'app_config');
-  return { ...DEFAULT_SETTINGS, ...(row ? row.value : {}) };
+  const saved = row ? row.value : {};
+  const migrated = { ...DEFAULT_SETTINGS, ...saved };
+  if (saved.printerHost && !saved.kitchenPrinterHost) {
+    migrated.kitchenPrinterHost = saved.printerHost;
+    migrated.kitchenPrinterPort = saved.printerPort || 9100;
+    migrated.kitchenPaperWidth = saved.paperWidth || 80;
+  }
+  return migrated;
 }
 
 export async function saveSettings(newSettings) {

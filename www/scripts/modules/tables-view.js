@@ -3,7 +3,7 @@
  */
 import { createEmptyTable, getAll, getSettings, putRecord } from '../services/db-service.js';
 import { clearAlertCooldown, playTapFeedback, triggerAlertWithCooldown } from '../services/alarm-service.js';
-import { escapeHtml, formatElapsed, formatMoney, showToast } from '../utils/ui-utils.js';
+import { escapeHtml, formatElapsed, formatMoney, showConfirmModal, showToast } from '../utils/ui-utils.js';
 
 const STATUS_LABELS = {
   libre: 'Libre',
@@ -86,6 +86,12 @@ export async function renderTablesView({ container, onOpenTablePos, onOpenTakeaw
           <span class="table-total-pill">${total > 0 ? formatMoney(total) : '—'}</span>
         </div>
 
+        ${t.status === 'esperando_atencion' ? `
+          <button type="button" class="table-quick-btn" data-quick-cancel="${escapeHtml(t.id)}">
+            ✕ Cancelar mesa
+          </button>
+        ` : ''}
+
         ${t.status === 'esperando_pedido' ? `
           <button type="button" class="table-quick-btn" data-quick-serve="${escapeHtml(t.id)}">
             Marcar Entregado
@@ -118,6 +124,27 @@ export async function renderTablesView({ container, onOpenTablePos, onOpenTakeaw
   });
 
   container.onclick = async (e) => {
+    const quickCancelBtn = e.target.closest('[data-quick-cancel]');
+    if (quickCancelBtn) {
+      e.stopPropagation();
+      const tId = quickCancelBtn.dataset.quickCancel;
+      const target = tables.find((t) => t.id === tId);
+      if (!target) return;
+      if (target.items && target.items.length > 0) {
+        const ok = await showConfirmModal({
+          title: `Cancelar ${target.label}`,
+          message: 'Esta mesa tiene ítems agregados sin enviar. ¿Seguro que deseas liberarla?',
+          confirmText: 'Sí, liberar',
+          danger: true,
+        });
+        if (!ok) return;
+      }
+      await resetTableToFree(target.id);
+      showToast(`${target.label} liberada`);
+      await renderTablesView({ container, onOpenTablePos, onOpenTakeaway });
+      return;
+    }
+
     const quickServeBtn = e.target.closest('[data-quick-serve]');
     if (quickServeBtn) {
       e.stopPropagation();

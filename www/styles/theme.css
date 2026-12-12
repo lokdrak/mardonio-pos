@@ -104,6 +104,8 @@ html,
 body {
   margin: 0;
   padding: 0;
+  max-width: 100%;
+  overflow-x: hidden;
   background-color: var(--bg-outer);
   color: var(--cream);
   font-family: var(--font-sans);
@@ -127,6 +129,8 @@ textarea {
 
 .pos-app-shell {
   width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
   min-height: 100dvh;
   background: var(--bg-slate);
   display: flex;
@@ -391,7 +395,20 @@ textarea {
 @media (max-width: 720px) {
   .pos-topbar {
     flex-wrap: wrap;
-    padding: 8px 12px;
+    width: 100%;
+    max-width: 100%;
+    padding: 8px 10px;
+    gap: 8px;
+  }
+  .topbar-title {
+    font-size: 1rem;
+  }
+  .topbar-sub {
+    display: none;
+  }
+  .printer-pill {
+    padding: 5px 8px;
+    font-size: 0.72rem;
   }
   .topbar-nav {
     order: 3;
@@ -405,6 +422,7 @@ textarea {
     font-size: 0.8rem;
   }
   .view-section {
-    padding: 10px 12px;
+    padding: 10px;
+    max-width: 100%;
   }
 }

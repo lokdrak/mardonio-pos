@@ -5,6 +5,7 @@ import { STORE_INFO } from '../data/menu-seed.js';
 import { addRecord, getAll, getSettings, putRecord } from '../services/db-service.js';
 import { buildCustomerReceipt } from '../services/escpos-builder.js';
 import { printEscPosPayload } from '../services/printer-service.js';
+import { openWhatsAppReceipt } from '../services/whatsapp-service.js';
 import { escapeHtml, formatMoney, showConfirmModal, showToast } from '../utils/ui-utils.js';
 
 function getTodayStr() {
@@ -94,7 +95,7 @@ export async function renderSalesCajaView({ container }) {
             <div class="kpi-card"><div class="kpi-label">Egresos</div><div class="kpi-val">${formatMoney(totalEgresos)}</div></div>
             <div class="kpi-card"><div class="kpi-label">Efectivo Esperado</div><div class="kpi-val">${formatMoney(expectedCash)}</div></div>
           </div>
-          <div style="display:grid; grid-template-columns:1fr 1fr auto; gap:8px; margin-bottom:10px;">
+          <div class="egreso-form-grid">
             <input id="caja-egreso-desc" type="text" class="form-input" placeholder="Gasto (ej. hielo, pan)">
             <input id="caja-egreso-monto" type="number" step="0.5" min="0" class="form-input" placeholder="S/">
             <button type="button" id="btn-add-egreso" class="btn-secondary">Registrar</button>
@@ -114,9 +115,10 @@ export async function renderSalesCajaView({ container }) {
                   ${new Date(s.fecha).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · ${escapeHtml(s.metodo_pago)}
                 </div>
               </div>
-              <div style="display:flex; align-items:center; gap:6px;">
+              <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                 <strong>${formatMoney(s.total)}</strong>
-                <button type="button" class="prod-custom-btn" data-reprint="${s.id}">Ticket</button>
+                <button type="button" class="prod-custom-btn" data-reprint="${s.id}">Boleta</button>
+                <button type="button" class="prod-custom-btn" data-whatsapp="${s.id}">WSP</button>
                 ${s.activo !== false ? `
                   <button type="button" class="prod-custom-btn" style="color:var(--crimson);" data-void="${s.id}">Anular</button>
                 ` : ''}
@@ -175,11 +177,22 @@ export async function renderSalesCajaView({ container }) {
       const payload = buildCustomerReceipt({
         sale,
         storeInfo: STORE_INFO,
-        paperWidth: settings.paperWidth,
+        paperWidth: settings.receiptPaperWidth,
         isPreCheck: false,
         autoCut: settings.autoCut,
       });
-      await printEscPosPayload(payload, `Reimpresión #${sale.id}`);
+      await printEscPosPayload(payload, {
+        target: 'receipt',
+        previewTitle: `Reimpresión #${sale.id}`,
+      });
+      return;
+    }
+
+    const waBtn = e.target.closest('[data-whatsapp]');
+    if (waBtn) {
+      const sale = sales.find((s) => s.id === Number(waBtn.dataset.whatsapp));
+      if (!sale) return;
+      openWhatsAppReceipt(sale, STORE_INFO);
       return;
     }
 
