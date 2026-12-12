@@ -68,8 +68,8 @@ export async function renderSettingsView({ container, onThemeChange, onSettingsU
           </select>
         </div>
         <div class="form-row">
-          <label for="cfg-tables">Cantidad de mesas en salón (1–20)</label>
-          <input id="cfg-tables" type="number" min="1" max="20" class="form-input" value="${Number(settings.tableCount) || 8}">
+          <label for="cfg-tables">Cantidad de mesas en salón (por defecto 10)</label>
+          <input id="cfg-tables" type="number" min="1" max="20" class="form-input" value="${Number(settings.tableCount) || 10}">
         </div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
           <div class="form-row">
@@ -138,7 +138,7 @@ export async function renderSettingsView({ container, onThemeChange, onSettingsU
     receiptPrinterPort: Number(container.querySelector('#cfg-r-port').value) || 9100,
     receiptPaperWidth: Number(container.querySelector('#cfg-r-paper').value) || 80,
     autoCut: container.querySelector('#cfg-autocut').checked,
-    tableCount: Number(container.querySelector('#cfg-tables').value) || 8,
+    tableCount: Number(container.querySelector('#cfg-tables').value) || 10,
     warnWaitMinutes: Number(container.querySelector('#cfg-wait-min').value) || 3,
     warnKitchenMinutes: Number(container.querySelector('#cfg-kitchen-min').value) || 12,
     soundEnabled: container.querySelector('#cfg-sound').checked,

@@ -1,7 +1,14 @@
 /**
- * Vista Salón: Íconos visuales de mesas, cronómetros en vivo y alertas de tiempo.
+ * Vista Salón: Íconos visuales de 10 mesas, cronómetros en vivo, liberación y conteo diario.
  */
-import { createEmptyTable, getAll, getSettings, putRecord } from '../services/db-service.js';
+import {
+  createEmptyTable,
+  getAll,
+  getSettings,
+  getTodayDailyStats,
+  putRecord,
+  recordCompletedOrder,
+} from '../services/db-service.js';
 import { clearAlertCooldown, playTapFeedback, triggerAlertWithCooldown } from '../services/alarm-service.js';
 import { escapeHtml, formatElapsed, formatMoney, showConfirmModal, showToast } from '../utils/ui-utils.js';
 
@@ -54,7 +61,11 @@ function getTableTotal(table) {
 }
 
 export async function renderTablesView({ container, onOpenTablePos, onOpenTakeaway }) {
-  const [tablesRaw, settings] = await Promise.all([getAll('tables'), getSettings()]);
+  const [tablesRaw, settings, dailyStats] = await Promise.all([
+    getAll('tables'),
+    getSettings(),
+    getTodayDailyStats(),
+  ]);
   const tables = tablesRaw.sort((a, b) => (a.number || 0) - (b.number || 0));
   const now = Date.now();
 
@@ -97,6 +108,12 @@ export async function renderTablesView({ container, onOpenTablePos, onOpenTakeaw
             Marcar Entregado
           </button>
         ` : ''}
+
+        ${t.status === 'servida' ? `
+          <button type="button" class="table-quick-btn table-quick-finalize" data-quick-finalize="${escapeHtml(t.id)}">
+            ✓ Finalizar / Liberar mesa
+          </button>
+        ` : ''}
       </div>
     `;
   }).join('');
@@ -104,7 +121,7 @@ export async function renderTablesView({ container, onOpenTablePos, onOpenTakeaw
   container.innerHTML = `
     <div class="salon-header">
       <div class="salon-title-block">
-        <h2>Salón de Mesas</h2>
+        <h2>Salón de Mesas (${tables.length})</h2>
         <div class="salon-legend">
           <span><i class="legend-dot" style="background:var(--table-free-accent);"></i>Libre (1 toque = llegó cliente)</span>
           <span><i class="legend-dot" style="background:var(--table-waiting-border);"></i>Sin atender (${settings.warnWaitMinutes}m)</span>
@@ -113,6 +130,10 @@ export async function renderTablesView({ container, onOpenTablePos, onOpenTakeaw
         </div>
       </div>
       <div class="salon-actions">
+        <div class="salon-daily-stats">
+          <span class="daily-stat-pill">Mesas atendidas hoy: <strong>${dailyStats.totalTables}</strong></span>
+          <span class="daily-stat-pill">Pedidos del día: <strong>${dailyStats.totalOrders}</strong></span>
+        </div>
         <button type="button" id="btn-open-takeaway" class="btn-brass">Para Llevar / Barra</button>
       </div>
     </div>
@@ -156,6 +177,25 @@ export async function renderTablesView({ container, onOpenTablePos, onOpenTakeaw
       clearAlertCooldown(`kitchen-${target.id}`);
       await putRecord('tables', target);
       showToast(`${target.label} marcada como servida`);
+      await renderTablesView({ container, onOpenTablePos, onOpenTakeaway });
+      return;
+    }
+
+    const quickFinalizeBtn = e.target.closest('[data-quick-finalize]');
+    if (quickFinalizeBtn) {
+      e.stopPropagation();
+      const tId = quickFinalizeBtn.dataset.quickFinalize;
+      const target = tables.find((t) => t.id === tId);
+      if (!target) return;
+      const ok = await showConfirmModal({
+        title: `Finalizar ${target.label}`,
+        message: '¿Confirmar que el pedido terminó para liberar la mesa y sumarlo al conteo diario?',
+        confirmText: 'Sí, liberar mesa',
+      });
+      if (!ok) return;
+      await recordCompletedOrder({ table: target, isTakeaway: false });
+      await resetTableToFree(target.id);
+      showToast(`${target.label} liberada · registrada en el conteo diario`);
       await renderTablesView({ container, onOpenTablePos, onOpenTakeaway });
       return;
     }

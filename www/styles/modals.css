@@ -89,6 +89,15 @@
   border-color: transparent;
 }
 
+.option-chip.addon-chip {
+  padding: 9px 14px;
+  font-weight: 700;
+}
+
+.option-chip.addon-chip.active {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+}
+
 /* Cobro */
 .pay-methods-grid {
   display: grid;

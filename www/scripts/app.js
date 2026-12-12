@@ -4,7 +4,7 @@
 import { getSettings, saveSettings, seedIfNeeded } from './services/db-service.js';
 import { isNativePrinterAvailable } from './services/printer-service.js';
 import { renderPosView } from './modules/pos-view.js';
-import { renderSalesCajaView } from './modules/sales-caja-view.js';
+import { renderDailySummaryView } from './modules/sales-caja-view.js';
 import { renderSettingsView } from './modules/settings-view.js';
 import { renderTablesView, tickGlobalTimers } from './modules/tables-view.js';
 import { showToast } from './utils/ui-utils.js';
@@ -64,9 +64,10 @@ async function navigateTo(view, tableId = null) {
       container,
       tableId: activeTableId,
       onBackToSalon: () => navigateTo('salon'),
+      onSwitchTable: (nextTableId) => navigateTo('pos', nextTableId),
     });
-  } else if (view === 'caja') {
-    await renderSalesCajaView({ container });
+  } else if (view === 'resumen') {
+    await renderDailySummaryView({ container });
   } else if (view === 'ajustes') {
     await renderSettingsView({
       container,

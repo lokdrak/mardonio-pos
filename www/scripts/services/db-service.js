@@ -102,7 +102,7 @@ export async function saveSettings(newSettings) {
 }
 
 export async function syncTableCount(targetCount) {
-  const count = Math.max(1, Math.min(20, Number(targetCount) || 8));
+  const count = Math.max(1, Math.min(20, Number(targetCount) || 10));
   const current = await getAll('tables');
   const map = new Map(current.map((t) => [t.id, t]));
 
@@ -122,20 +122,200 @@ export async function syncTableCount(targetCount) {
 export async function seedIfNeeded() {
   await initDB();
   const settingsRow = await getByKey('settings', 'app_config');
-  if (!settingsRow) {
-    await putRecord('settings', { key: 'app_config', value: { ...DEFAULT_SETTINGS } });
+  let savedSettings = settingsRow ? { ...settingsRow.value } : null;
+
+  if (!savedSettings) {
+    savedSettings = { ...DEFAULT_SETTINGS };
+    await putRecord('settings', { key: 'app_config', value: savedSettings });
   }
+
   const existingMenu = await getAll('menu_items');
   if (existingMenu.length === 0) {
     for (const item of MENU_ITEMS) {
       await putRecord('menu_items', item);
     }
+    savedSettings.catalogVersion = DEFAULT_SETTINGS.catalogVersion;
+    await putRecord('settings', { key: 'app_config', value: { ...DEFAULT_SETTINGS, ...savedSettings } });
+  } else if ((savedSettings.catalogVersion || 1) < 3) {
+    const existingMap = new Map(existingMenu.map((m) => [m.id, m]));
+    for (const item of MENU_ITEMS) {
+      const prev = existingMap.get(item.id);
+      await putRecord('menu_items', {
+        ...item,
+        available: prev ? prev.available !== false : item.available,
+      });
+    }
+    savedSettings.catalogVersion = 3;
+    await putRecord('settings', { key: 'app_config', value: { ...DEFAULT_SETTINGS, ...savedSettings } });
   }
+
   const existingTables = await getAll('tables');
   if (existingTables.length === 0) {
     const cfg = await getSettings();
     for (let n = 1; n <= cfg.tableCount; n++) {
       await putRecord('tables', createEmptyTable(n));
     }
+  } else if ((savedSettings.salonVersion || 1) < 2) {
+    savedSettings.tableCount = 10;
+    savedSettings.salonVersion = 2;
+    await putRecord('settings', { key: 'app_config', value: { ...DEFAULT_SETTINGS, ...savedSettings } });
+    await syncTableCount(10);
   }
+}
+
+export function toLocalDateKey(dateInput = new Date()) {
+  const d = dateInput instanceof Date ? dateInput : new Date(dateInput);
+  if (Number.isNaN(d.getTime())) return '';
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+export async function recordCompletedOrder({ table, isTakeaway = false }) {
+  const items = Array.isArray(table?.items) ? table.items : [];
+  const total = items.reduce((s, it) => s + (Number(it.price) || 0) * (Number(it.qty) || 1), 0);
+  const itemCount = items.reduce((n, it) => n + (Number(it.qty) || 1), 0);
+  const customerName = String(table?.customerName || '').trim();
+  const baseLabel = table?.label || (isTakeaway ? 'Para Llevar' : 'Mesa');
+  const tableLabel = isTakeaway && customerName ? `${baseLabel} · ${customerName}` : baseLabel;
+  const now = new Date();
+  const record = {
+    fecha: now.toISOString(),
+    dateKey: toLocalDateKey(now),
+    tableId: table?.id || (isTakeaway ? 'takeaway' : 'mesa'),
+    tableLabel,
+    customerName,
+    isTable: !isTakeaway,
+    items,
+    itemCount,
+    total,
+    tipo: 'finalizado',
+    activo: true,
+  };
+  const id = await addRecord('sales', record);
+  return { ...record, id };
+}
+
+export async function getTodayDailyStats() {
+  const allSales = await getAll('sales');
+  const todayKey = toLocalDateKey(new Date());
+  const orders = allSales
+    .filter((s) => {
+      if (s.activo === false) return false;
+      const key = s.dateKey || toLocalDateKey(new Date(s.fecha));
+      return key === todayKey;
+    })
+    .sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
+
+  const totalTables = orders.filter(
+    (s) => s.isTable !== false && s.tableId !== 'takeaway' && s.tableLabel !== 'Para Llevar',
+  ).length;
+  const totalItems = orders.reduce(
+    (acc, s) => acc + (Number(s.itemCount) || (s.items || []).reduce((n, i) => n + (Number(i.qty) || 1), 0)),
+    0,
+  );
+
+  return {
+    orders,
+    totalOrders: orders.length,
+    totalTables,
+    totalItems,
+  };
+}
+
+export function aggregateProductsFromOrders(orders = []) {
+  const map = new Map();
+  for (const order of orders) {
+    for (const it of order.items || []) {
+      const name = String(it.name || 'Producto').trim();
+      const qty = Number(it.qty) || 1;
+      const lineTotal = (Number(it.price) || 0) * qty;
+      const prev = map.get(name) || { name, qty: 0, total: 0 };
+      prev.qty += qty;
+      prev.total += lineTotal;
+      map.set(name, prev);
+    }
+  }
+  return Array.from(map.values()).sort((a, b) => (b.qty - a.qty) || (b.total - a.total));
+}
+
+export async function getJornadaCuts() {
+  const shifts = await getAll('cash_shifts');
+  return shifts
+    .filter((c) => c.tipo === 'corte_jornada')
+    .sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
+}
+
+export async function createJornadaCut({ label = '', orders = [], sinceIso = null }) {
+  const now = new Date();
+  const totalOrders = orders.length;
+  const totalTables = orders.filter(
+    (s) => s.isTable !== false && s.tableId !== 'takeaway' && !String(s.tableLabel || '').startsWith('Para Llevar'),
+  ).length;
+  const totalItems = orders.reduce(
+    (acc, s) => acc + (Number(s.itemCount) || (s.items || []).reduce((n, i) => n + (Number(i.qty) || 1), 0)),
+    0,
+  );
+  const totalAmount = orders.reduce((acc, s) => acc + (Number(s.total) || 0), 0);
+  const productsBreakdown = aggregateProductsFromOrders(orders);
+
+  const cut = {
+    tipo: 'corte_jornada',
+    label: String(label || '').trim() || 'Corte de jornada',
+    fecha: now.toISOString(),
+    dateKey: toLocalDateKey(now),
+    sinceIso,
+    totalOrders,
+    totalTables,
+    totalItems,
+    totalAmount,
+    productsBreakdown,
+  };
+  const id = await addRecord('cash_shifts', cut);
+  return { ...cut, id };
+}
+
+export async function getOrdersSummaryByPeriod({ period = 'jornada', specificDate = '' } = {}) {
+  const [allSales, cuts] = await Promise.all([getAll('sales'), getJornadaCuts()]);
+  const now = new Date();
+  const todayKey = toLocalDateKey(now);
+  const lastCut = cuts[0] || null;
+  const weekStartMs = now.getTime() - 7 * 86400000;
+  const monthPrefix = todayKey.slice(0, 7);
+
+  const orders = allSales
+    .filter((s) => {
+      if (s.activo === false) return false;
+      const key = s.dateKey || toLocalDateKey(new Date(s.fecha));
+      if (period === 'jornada') {
+        if (lastCut && lastCut.dateKey === todayKey) {
+          return new Date(s.fecha) > new Date(lastCut.fecha);
+        }
+        return key === todayKey;
+      }
+      if (period === 'hoy') return key === todayKey;
+      if (period === 'semana') return new Date(s.fecha).getTime() >= weekStartMs;
+      if (period === 'mes') return key.startsWith(monthPrefix);
+      if (period === 'fecha') return specificDate ? key === specificDate : key === todayKey;
+      return true;
+    })
+    .sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
+
+  const totalTables = orders.filter(
+    (s) => s.isTable !== false && s.tableId !== 'takeaway' && !String(s.tableLabel || '').startsWith('Para Llevar'),
+  ).length;
+  const totalItems = orders.reduce(
+    (acc, s) => acc + (Number(s.itemCount) || (s.items || []).reduce((n, i) => n + (Number(i.qty) || 1), 0)),
+    0,
+  );
+  const totalAmount = orders.reduce((acc, s) => acc + (Number(s.total) || 0), 0);
+
+  return {
+    orders,
+    totalOrders: orders.length,
+    totalTables,
+    totalItems,
+    totalAmount,
+    productsBreakdown: aggregateProductsFromOrders(orders),
+    cuts,
+    lastCut,
+  };
 }

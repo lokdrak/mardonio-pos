@@ -34,13 +34,35 @@
 
 .salon-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
 
+.salon-daily-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.daily-stat-pill {
+  padding: 6px 11px;
+  border-radius: 999px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-gold);
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.daily-stat-pill strong {
+  color: var(--gold-bright);
+  font-weight: 800;
+}
+
 .tables-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 14px;
 }
 
@@ -168,13 +190,20 @@
   cursor: pointer;
 }
 
-@media (max-width: 900px) {
+.table-quick-finalize {
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
+  border-color: transparent;
+  padding: 8px 10px;
+}
+
+@media (max-width: 960px) {
   .tables-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
-@media (max-width: 760px) {
+@media (max-width: 680px) {
   .tables-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

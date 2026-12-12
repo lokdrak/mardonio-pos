@@ -139,9 +139,11 @@ class EscPosEncoder {
 
 export function buildKitchenTicket({
   tableLabel,
+  customerName = '',
   items = [],
   paperWidth = 80,
   isAddition = false,
+  isReprint = false,
   autoCut = true,
   beep = true,
 }) {
@@ -150,10 +152,18 @@ export function buildKitchenTicket({
   const enc = new EscPosEncoder();
   const now = new Date();
   const timeOnly = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  const headerTitle = isReprint
+    ? 'COMANDA COMPLETA'
+    : (isAddition ? 'ADICION COCINA' : 'COMANDA COCINA');
 
   enc.align('center').bold(true).size('double');
-  enc.line(isAddition ? 'ADICION COCINA' : 'COMANDA COCINA');
+  enc.line(headerTitle);
   enc.line(String(tableLabel || 'MESA').toUpperCase());
+  if (customerName && String(customerName).trim()) {
+    enc.size('tall');
+    enc.line(`CLIENTE: ${String(customerName).trim().toUpperCase()}`);
+    enc.size('double');
+  }
   enc.line(timeOnly);
   enc.size('normal').bold(false).align('left');
   enc.line(dash);
@@ -192,6 +202,58 @@ export function buildKitchenTicket({
   return enc.build();
 }
 
+export function buildVoidKitchenTicket({
+  tableLabel,
+  customerName = '',
+  item,
+  qtyRemoved = 1,
+  paperWidth = 80,
+  autoCut = true,
+  beep = true,
+}) {
+  const cols = getCols(paperWidth);
+  const dash = '-'.repeat(cols);
+  const enc = new EscPosEncoder();
+  const now = new Date();
+  const timeOnly = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+  enc.align('center').bold(true).size('double');
+  enc.line('ANULAR EN COCINA');
+  enc.line(String(tableLabel || 'MESA').toUpperCase());
+  if (customerName && String(customerName).trim()) {
+    enc.size('tall');
+    enc.line(`CLIENTE: ${String(customerName).trim().toUpperCase()}`);
+    enc.size('double');
+  }
+  enc.line(timeOnly);
+  enc.size('normal').bold(false).align('left');
+  enc.line(dash);
+  enc.bold(true).size('tall');
+  for (const row of wrapText(`-${qtyRemoved}x ${item?.name || 'Producto'}`, cols)) {
+    enc.line(row);
+  }
+  enc.size('normal').bold(false);
+
+  if (Array.isArray(item?.options) && item.options.length > 0) {
+    for (const opt of item.options) {
+      for (const row of wrapText(`   (${opt.label}: ${opt.value})`, cols)) {
+        enc.line(row);
+      }
+    }
+  }
+  if (item?.note && item.note.trim()) {
+    for (const row of wrapText(`   NOTA: ${item.note.trim()}`, cols)) {
+      enc.line(row);
+    }
+  }
+
+  enc.line(dash);
+  enc.align('center').line('Mardonio Chicharroneria Cafe');
+  enc.cut(autoCut);
+  if (beep) enc.beep(2, 2);
+  return enc.build();
+}
+
 export function buildCustomerReceipt({
   sale,
   storeInfo,
@@ -219,6 +281,9 @@ export function buildCustomerReceipt({
     enc.line(padLine('Ticket:', ticketNum, cols));
   }
   enc.line(padLine('Mesa:', sale.tableLabel || 'Barra', cols));
+  if (sale.customerName && String(sale.customerName).trim()) {
+    enc.line(padLine('Cliente:', String(sale.customerName).trim(), cols));
+  }
   enc.line(padLine('Fecha:', formatDateTime(sale.fecha), cols));
   enc.line(dash);
   enc.bold(true).line(padLine('CANT DESCRIPCION', 'TOTAL', cols)).bold(false);

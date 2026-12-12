@@ -1,14 +1,19 @@
 /**
- * Vista POS Split-View: Toma de pedidos, envío de comanda a cocina y cobro.
+ * Vista POS Split-View: Toma de pedidos, comanda completa, mover mesa y finalización sin caja.
  */
 import { MENU_CATEGORIES, STORE_INFO } from '../data/menu-seed.js';
-import { getAll, getByKey, getSettings, putRecord } from '../services/db-service.js';
+import { getAll, getByKey, getSettings, putRecord, recordCompletedOrder } from '../services/db-service.js';
 import { clearAlertCooldown } from '../services/alarm-service.js';
-import { buildCustomerReceipt, buildKitchenTicket } from '../services/escpos-builder.js';
+import { buildCustomerReceipt, buildKitchenTicket, buildVoidKitchenTicket } from '../services/escpos-builder.js';
 import { printEscPosPayload } from '../services/printer-service.js';
 import { escapeHtml, formatElapsed, formatMoney, showConfirmModal, showToast } from '../utils/ui-utils.js';
-import { openCheckoutModal } from './checkout-modal.js';
-import { buildDefaultOptions, openCustomizeModal } from './customize-modal.js';
+import { openCustomizeModal } from './customize-modal.js';
+import {
+  openMoveTableModal,
+  openVoidItemModal,
+  renderOrderActionsHtml,
+  renderOrderItemCardHtml,
+} from './pos-actions-modal.js';
 import { evaluateTableTiming, resetTableToFree } from './tables-view.js';
 
 let activeCategory = 'todos';
@@ -19,6 +24,7 @@ function createTakeawayTable() {
     id: 'takeaway',
     number: 0,
     label: 'Para Llevar',
+    customerName: '',
     status: 'esperando_atencion',
     seatedAt: Date.now(),
     orderSentAt: null,
@@ -32,7 +38,7 @@ function areOptionsEqual(optsA = [], optsB = []) {
   return optsA.every((a, i) => optsB[i] && a.id === optsB[i].id && a.value === optsB[i].value);
 }
 
-export async function renderPosView({ container, tableId, onBackToSalon }) {
+export async function renderPosView({ container, tableId, onBackToSalon, onSwitchTable }) {
   const isTakeaway = tableId === 'takeaway';
   if (isTakeaway && !takeawayDraft) {
     takeawayDraft = createTakeawayTable();
@@ -84,11 +90,21 @@ export async function renderPosView({ container, tableId, onBackToSalon }) {
               <span id="pos-active-timer-pill" class="pos-timer-pill ${timing.isAlert ? 'is-alert' : ''}"
                 data-table-id="${escapeHtml(table.id)}">${escapeHtml(timerText)}</span>
             </div>
-            ${!isTakeaway && !items.some((it) => it.sentToKitchen) ? `
-              <button type="button" id="pos-btn-free-table" class="btn-secondary" style="padding:7px 11px; color:var(--crimson);">
-                ✕ Cancelar mesa
-              </button>
-            ` : ''}
+            <div class="pos-table-tools">
+              ${isTakeaway ? `
+                <input id="pos-takeaway-customer" type="text" class="form-input takeaway-name-input"
+                  placeholder="Nombre del cliente (opcional)" value="${escapeHtml(table.customerName || '')}">
+              ` : `
+                <button type="button" id="pos-btn-move-table" class="btn-secondary" style="padding:7px 11px;">
+                  ⇄ Mover mesa
+                </button>
+              `}
+              ${!isTakeaway && !items.some((it) => it.sentToKitchen) ? `
+                <button type="button" id="pos-btn-free-table" class="btn-secondary" style="padding:7px 11px; color:var(--crimson);">
+                  ✕ Cancelar mesa
+                </button>
+              ` : ''}
+            </div>
           </div>
 
           <div class="category-bar">
@@ -101,13 +117,13 @@ export async function renderPosView({ container, tableId, onBackToSalon }) {
 
           <div class="products-grid">
             ${filteredMenu.map((p) => `
-              <div class="prod-card ${p.available === false ? 'unavailable' : ''}" data-add-prod="${escapeHtml(p.id)}">
+              <button type="button" class="prod-card ${p.available === false ? 'unavailable' : ''}" data-open-prod="${escapeHtml(p.id)}">
                 <div class="prod-card-name">${escapeHtml(p.name)}</div>
                 <div class="prod-card-footer">
                   <span class="prod-card-price">${formatMoney(p.price)}</span>
-                  <button type="button" class="prod-custom-btn" data-custom-prod="${escapeHtml(p.id)}">Opciones</button>
+                  <span class="prod-card-hint">+ Elegir</span>
                 </div>
-              </div>
+              </button>
             `).join('')}
           </div>
         </section>
@@ -123,57 +139,18 @@ export async function renderPosView({ container, tableId, onBackToSalon }) {
           <div class="order-items-scroll">
             ${items.length === 0 ? `
               <p style="text-align:center; color:var(--muted); margin:32px 0;">
-                Toca un plato para agregarlo a ${escapeHtml(table.label)}.
+                Toca un plato para elegir opciones y agregarlo a ${escapeHtml(table.label)}.
               </p>
-            ` : items.map((it, idx) => `
-              <div class="order-item-card ${it.sentToKitchen ? 'sent' : 'pending'}">
-                <div class="order-item-top">
-                  <span class="order-item-title">${escapeHtml(it.name)}</span>
-                  <span class="order-item-tag ${it.sentToKitchen ? 'sent' : 'pending'}">
-                    ${it.sentToKitchen ? 'En cocina' : 'Nuevo'}
-                  </span>
-                </div>
-                ${Array.isArray(it.options) && it.options.length > 0 ? `
-                  <div class="order-item-opts">${escapeHtml(it.options.map((o) => o.value).join(' · '))}</div>
-                ` : ''}
-                ${it.note ? `<div class="order-item-note">Nota: ${escapeHtml(it.note)}</div>` : ''}
-                <div class="order-item-bottom">
-                  <div class="qty-stepper">
-                    <button type="button" class="qty-btn" data-item-dec="${idx}">−</button>
-                    <strong>${it.qty}</strong>
-                    <button type="button" class="qty-btn" data-item-inc="${idx}">+</button>
-                  </div>
-                  <div style="display:flex; align-items:center; gap:8px;">
-                    ${!it.sentToKitchen ? `
-                      <button type="button" class="prod-custom-btn" data-edit-item="${idx}">Editar</button>
-                    ` : ''}
-                    <strong>${formatMoney((Number(it.price) || 0) * (Number(it.qty) || 1))}</strong>
-                  </div>
-                </div>
-              </div>
-            `).join('')}
+            ` : items.map((it, idx) => renderOrderItemCardHtml(it, idx)).join('')}
           </div>
 
           <div class="order-pane-footer">
             <div class="order-total-row">
-              <span>Total cuenta</span>
+              <span>Total pedido</span>
               <span>${formatMoney(subtotal)}</span>
             </div>
             <div class="order-actions-grid">
-              <button type="button" id="pos-btn-send-kitchen" class="btn-brass full-span"
-                ${pendingItems.length === 0 ? 'disabled style="opacity:0.5; cursor:not-allowed;"' : ''}>
-                Enviar Comanda a Cocina (${pendingItems.length})
-              </button>
-              ${!isTakeaway && table.status === 'esperando_pedido' ? `
-                <button type="button" id="pos-btn-served" class="btn-secondary">Marcar Entregado</button>
-              ` : `
-                <button type="button" id="pos-btn-precheck" class="btn-secondary" ${items.length === 0 ? 'disabled' : ''}>
-                  Pre-cuenta
-                </button>
-              `}
-              <button type="button" id="pos-btn-checkout" class="btn-primary" ${items.length === 0 ? 'disabled' : ''}>
-                Cobrar
-              </button>
+              ${renderOrderActionsHtml({ isTakeaway, table, items, pendingItems })}
             </div>
           </div>
         </aside>
@@ -186,6 +163,13 @@ export async function renderPosView({ container, tableId, onBackToSalon }) {
 
   paint();
 
+  container.oninput = (e) => {
+    if (e.target.id === 'pos-takeaway-customer') {
+      table.customerName = e.target.value;
+      takeawayDraft = table;
+    }
+  };
+
   container.onclick = async (e) => {
     if (e.target.closest('#pos-mobile-fab')) {
       container.querySelector('.pos-order-pane')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -194,6 +178,33 @@ export async function renderPosView({ container, tableId, onBackToSalon }) {
 
     if (e.target.closest('#pos-btn-back')) {
       onBackToSalon();
+      return;
+    }
+
+    if (e.target.closest('#pos-btn-move-table')) {
+      const allTables = await getAll('tables');
+      const freeTables = allTables.filter((t) => t.status === 'libre' && t.id !== table.id);
+      const targetTable = await openMoveTableModal({ currentTable: table, freeTables });
+      if (!targetTable) return;
+
+      const movedTable = {
+        ...targetTable,
+        status: table.status,
+        seatedAt: table.seatedAt,
+        orderSentAt: table.orderSentAt,
+        servedAt: table.servedAt,
+        items: table.items || [],
+        alertAckWait: table.alertAckWait || false,
+        alertAckKitchen: table.alertAckKitchen || false,
+      };
+      await putRecord('tables', movedTable);
+      await resetTableToFree(table.id);
+      showToast(`Pedido movido a ${movedTable.label}`);
+      if (onSwitchTable) {
+        await onSwitchTable(movedTable.id);
+      } else {
+        onBackToSalon();
+      }
       return;
     }
 
@@ -220,47 +231,37 @@ export async function renderPosView({ container, tableId, onBackToSalon }) {
       return;
     }
 
-    const customProdBtn = e.target.closest('[data-custom-prod]');
-    if (customProdBtn) {
-      e.stopPropagation();
-      const prod = menuItems.find((m) => m.id === customProdBtn.dataset.customProd);
-      if (!prod) return;
+    const prodCard = e.target.closest('[data-open-prod]');
+    if (prodCard) {
+      const prod = menuItems.find((m) => m.id === prodCard.dataset.openProd);
+      if (!prod || prod.available === false) return;
       const result = await openCustomizeModal({ item: prod });
       if (!result) return;
-      table.items.push({
-        uid: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        productId: prod.id,
-        name: prod.name,
-        price: Number(prod.price) || 0,
-        qty: result.qty,
-        options: result.options,
-        note: result.note,
-        sentToKitchen: false,
-      });
-      await saveTable();
-      paint();
-      return;
-    }
 
-    const addProdCard = e.target.closest('[data-add-prod]');
-    if (addProdCard) {
-      const prod = menuItems.find((m) => m.id === addProdCard.dataset.addProd);
-      if (!prod || prod.available === false) return;
-      const defOpts = buildDefaultOptions(prod.optionGroup);
+      const basePrice = Number(prod.price) || 0;
+      const extraPrice = Number(result.extraPrice) || 0;
+      const unitPrice = basePrice + extraPrice;
       const existingPending = table.items.find(
-        (it) => !it.sentToKitchen && it.productId === prod.id && !it.note && areOptionsEqual(it.options, defOpts),
+        (it) => !it.sentToKitchen
+          && it.productId === prod.id
+          && Number(it.price) === unitPrice
+          && (it.note || '') === (result.note || '')
+          && areOptionsEqual(it.options, result.options),
       );
+
       if (existingPending) {
-        existingPending.qty += 1;
+        existingPending.qty += result.qty;
       } else {
         table.items.push({
           uid: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           productId: prod.id,
           name: prod.name,
-          price: Number(prod.price) || 0,
-          qty: 1,
-          options: defOpts,
-          note: '',
+          basePrice,
+          extraPrice,
+          price: unitPrice,
+          qty: result.qty,
+          options: result.options,
+          note: result.note,
           sentToKitchen: false,
         });
       }
@@ -275,13 +276,22 @@ export async function renderPosView({ container, tableId, onBackToSalon }) {
       const target = table.items[idx];
       if (!target) return;
       if (target.sentToKitchen) {
-        const ok = await showConfirmModal({
-          title: 'Quitar ítem enviado',
-          message: `"${target.name}" ya fue enviado a cocina. ¿Seguro que deseas reducir/quitarlo?`,
-          confirmText: 'Sí, quitar',
-          danger: true,
-        });
-        if (!ok) return;
+        const res = await openVoidItemModal({ item: target });
+        if (!res.confirmed) return;
+        if (res.printVoid) {
+          const voidPayload = buildVoidKitchenTicket({
+            tableLabel: table.label,
+            customerName: table.customerName || '',
+            item: target,
+            qtyRemoved: 1,
+            paperWidth: settings.kitchenPaperWidth,
+            autoCut: settings.autoCut,
+          });
+          await printEscPosPayload(voidPayload, {
+            target: 'kitchen',
+            previewTitle: `Anulación · ${table.label}`,
+          });
+        }
       }
       if (target.qty > 1) {
         target.qty -= 1;
@@ -321,8 +331,12 @@ export async function renderPosView({ container, tableId, onBackToSalon }) {
       if (!orderItem || !baseProd) return;
       const res = await openCustomizeModal({ item: baseProd, existingOrderItem: orderItem });
       if (!res) return;
+      const basePrice = Number(baseProd.price) || 0;
+      const extraPrice = Number(res.extraPrice) || 0;
       orderItem.qty = res.qty;
       orderItem.options = res.options;
+      orderItem.extraPrice = extraPrice;
+      orderItem.price = basePrice + extraPrice;
       orderItem.note = res.note;
       await saveTable();
       paint();
@@ -336,6 +350,7 @@ export async function renderPosView({ container, tableId, onBackToSalon }) {
       const isAddition = table.items.some((it) => it.sentToKitchen);
       const payload = buildKitchenTicket({
         tableLabel: table.label,
+        customerName: table.customerName || '',
         items: pending,
         paperWidth: settings.kitchenPaperWidth,
         isAddition,
@@ -354,7 +369,38 @@ export async function renderPosView({ container, tableId, onBackToSalon }) {
       clearAlertCooldown(`wait-${table.id}`);
       clearAlertCooldown(`kitchen-${table.id}`);
       await saveTable();
-      showToast(`Comanda enviada · cronómetro de cocina iniciado`);
+      showToast('Comanda enviada · cronómetro de cocina iniciado');
+      paint();
+      return;
+    }
+
+    if (e.target.closest('#pos-btn-reprint-kitchen')) {
+      if (table.items.length === 0) return;
+      const payload = buildKitchenTicket({
+        tableLabel: table.label,
+        customerName: table.customerName || '',
+        items: table.items,
+        paperWidth: settings.kitchenPaperWidth,
+        isReprint: true,
+        autoCut: settings.autoCut,
+      });
+
+      await printEscPosPayload(payload, {
+        target: 'kitchen',
+        previewTitle: `Comanda Completa · ${table.label}`,
+      });
+
+      table.items.forEach((it) => {
+        it.sentToKitchen = true;
+      });
+      if (table.status === 'esperando_atencion') {
+        table.status = 'esperando_pedido';
+        table.orderSentAt = Date.now();
+      }
+      clearAlertCooldown(`wait-${table.id}`);
+      clearAlertCooldown(`kitchen-${table.id}`);
+      await saveTable();
+      showToast('Comanda completa enviada a cocina');
       paint();
       return;
     }
@@ -376,6 +422,7 @@ export async function renderPosView({ container, tableId, onBackToSalon }) {
         sale: {
           fecha: new Date().toISOString(),
           tableLabel: table.label,
+          customerName: table.customerName || '',
           items: table.items,
           subtotal: subtotalPre,
           descuento: 0,
@@ -393,17 +440,22 @@ export async function renderPosView({ container, tableId, onBackToSalon }) {
       return;
     }
 
-    if (e.target.closest('#pos-btn-checkout')) {
+    if (e.target.closest('#pos-btn-finalize')) {
       if (table.items.length === 0) return;
-      const sale = await openCheckoutModal({ table });
-      if (!sale) return;
+      const ok = await showConfirmModal({
+        title: `Finalizar ${table.label}`,
+        message: '¿Confirmar que el pedido terminó para liberar la mesa y sumarlo al conteo diario?',
+        confirmText: 'Sí, liberar mesa',
+      });
+      if (!ok) return;
 
+      await recordCompletedOrder({ table, isTakeaway });
       if (isTakeaway) {
         takeawayDraft = null;
       } else {
         await resetTableToFree(table.id);
       }
-      showToast(`Venta #${sale.id} registrada (${formatMoney(sale.total)})`);
+      showToast(`${table.label} liberada · registrada en el conteo diario`);
       onBackToSalon();
     }
   };
