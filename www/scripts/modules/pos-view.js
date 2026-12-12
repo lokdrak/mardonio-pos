@@ -2,7 +2,15 @@
  * Vista POS Split-View: Toma de pedidos, comanda completa, mover mesa y finalización sin caja.
  */
 import { MENU_CATEGORIES, STORE_INFO } from '../data/menu-seed.js';
-import { getAll, getByKey, getSettings, putRecord, recordCompletedOrder } from '../services/db-service.js';
+import {
+  formatComandaNumber,
+  getAll,
+  getByKey,
+  getNextComandaNumber,
+  getSettings,
+  putRecord,
+  recordCompletedOrder,
+} from '../services/db-service.js';
 import { clearAlertCooldown } from '../services/alarm-service.js';
 import { buildCustomerReceipt, buildKitchenTicket, buildVoidKitchenTicket } from '../services/escpos-builder.js';
 import { printEscPosPayload } from '../services/printer-service.js';
@@ -29,6 +37,7 @@ function createTakeawayTable() {
     seatedAt: Date.now(),
     orderSentAt: null,
     servedAt: null,
+    comandaNumber: null,
     items: [],
   };
 }
@@ -87,6 +96,9 @@ export async function renderPosView({ container, tableId, onBackToSalon, onSwitc
             <div class="pos-table-info">
               <button type="button" id="pos-btn-back" class="btn-secondary" style="padding:7px 11px;">← Salón</button>
               <span class="pos-table-name">${escapeHtml(table.label)}</span>
+              ${table.comandaNumber ? `
+                <span class="pos-timer-pill">Comanda ${escapeHtml(formatComandaNumber(table.comandaNumber))}</span>
+              ` : ''}
               <span id="pos-active-timer-pill" class="pos-timer-pill ${timing.isAlert ? 'is-alert' : ''}"
                 data-table-id="${escapeHtml(table.id)}">${escapeHtml(timerText)}</span>
             </div>
@@ -193,6 +205,7 @@ export async function renderPosView({ container, tableId, onBackToSalon, onSwitc
         seatedAt: table.seatedAt,
         orderSentAt: table.orderSentAt,
         servedAt: table.servedAt,
+        comandaNumber: table.comandaNumber || null,
         items: table.items || [],
         alertAckWait: table.alertAckWait || false,
         alertAckKitchen: table.alertAckKitchen || false,
@@ -282,6 +295,7 @@ export async function renderPosView({ container, tableId, onBackToSalon, onSwitc
           const voidPayload = buildVoidKitchenTicket({
             tableLabel: table.label,
             customerName: table.customerName || '',
+            comandaNumber: table.comandaNumber || null,
             item: target,
             qtyRemoved: 1,
             paperWidth: settings.kitchenPaperWidth,
@@ -348,9 +362,11 @@ export async function renderPosView({ container, tableId, onBackToSalon, onSwitc
       if (pending.length === 0) return;
 
       const isAddition = table.items.some((it) => it.sentToKitchen);
+      const comandaNumber = await getNextComandaNumber();
       const payload = buildKitchenTicket({
         tableLabel: table.label,
         customerName: table.customerName || '',
+        comandaNumber,
         items: pending,
         paperWidth: settings.kitchenPaperWidth,
         isAddition,
@@ -359,26 +375,32 @@ export async function renderPosView({ container, tableId, onBackToSalon, onSwitc
 
       await printEscPosPayload(payload, {
         target: 'kitchen',
-        previewTitle: `Comanda · ${table.label}`,
+        previewTitle: `Comanda ${formatComandaNumber(comandaNumber)} · ${table.label}`,
       });
       pending.forEach((it) => {
         it.sentToKitchen = true;
       });
+      table.comandaNumber = comandaNumber;
       table.status = 'esperando_pedido';
       table.orderSentAt = Date.now();
       clearAlertCooldown(`wait-${table.id}`);
       clearAlertCooldown(`kitchen-${table.id}`);
       await saveTable();
-      showToast('Comanda enviada · cronómetro de cocina iniciado');
+      showToast(`Comanda ${formatComandaNumber(comandaNumber)} enviada · cronómetro de cocina iniciado`);
       paint();
       return;
     }
 
     if (e.target.closest('#pos-btn-reprint-kitchen')) {
       if (table.items.length === 0) return;
+      if (!table.comandaNumber) {
+        table.comandaNumber = await getNextComandaNumber();
+      }
+      const numStr = formatComandaNumber(table.comandaNumber);
       const payload = buildKitchenTicket({
         tableLabel: table.label,
         customerName: table.customerName || '',
+        comandaNumber: table.comandaNumber,
         items: table.items,
         paperWidth: settings.kitchenPaperWidth,
         isReprint: true,
@@ -387,7 +409,7 @@ export async function renderPosView({ container, tableId, onBackToSalon, onSwitc
 
       await printEscPosPayload(payload, {
         target: 'kitchen',
-        previewTitle: `Comanda Completa · ${table.label}`,
+        previewTitle: `Comanda Completa ${numStr} · ${table.label}`,
       });
 
       table.items.forEach((it) => {
@@ -400,7 +422,7 @@ export async function renderPosView({ container, tableId, onBackToSalon, onSwitc
       clearAlertCooldown(`wait-${table.id}`);
       clearAlertCooldown(`kitchen-${table.id}`);
       await saveTable();
-      showToast('Comanda completa enviada a cocina');
+      showToast(`Comanda completa ${numStr} enviada a cocina`);
       paint();
       return;
     }

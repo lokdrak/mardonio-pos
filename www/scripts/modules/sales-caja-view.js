@@ -20,7 +20,7 @@ const PERIOD_TABS = [
   { id: 'todo', label: 'Todo' },
 ];
 
-function openCreateCutModal({ totalOrders, totalItems, totalAmount }) {
+function openCreateCutModal({ comandasCount, totalOrders, totalItems, totalAmount }) {
   return new Promise((resolve) => {
     const backdrop = document.createElement('div');
     backdrop.className = 'modal-backdrop';
@@ -35,7 +35,7 @@ function openCreateCutModal({ totalOrders, totalItems, totalAmount }) {
         </div>
 
         <p style="margin:0; font-size:0.88rem; color:var(--muted);">
-          Se guardará el corte con <strong>${totalOrders} pedidos</strong> (${totalItems} ítems · ${formatMoney(totalAmount)}) y la jornada actual iniciará desde cero.
+          Se guardará el corte con <strong>${comandasCount} comandas</strong>, <strong>${totalOrders} pedidos</strong> (${totalItems} ítems · ${formatMoney(totalAmount)}) y el correlativo volverá a <strong>#001</strong>.
         </p>
 
         <div class="form-row">
@@ -83,7 +83,17 @@ export async function renderDailySummaryView({ container }) {
     period: activePeriod,
     specificDate: selectedDate,
   });
-  const { orders, totalOrders, totalTables, totalItems, totalAmount, productsBreakdown, cuts, lastCut } = summary;
+  const {
+    orders,
+    totalOrders,
+    totalTables,
+    totalItems,
+    totalAmount,
+    productsBreakdown,
+    cuts,
+    lastCut,
+    currentComandasCount,
+  } = summary;
 
   container.innerHTML = `
     <div class="panel-grid">
@@ -106,6 +116,12 @@ export async function renderDailySummaryView({ container }) {
         </div>
 
         <div class="kpi-row">
+          ${activePeriod === 'jornada' ? `
+            <div class="kpi-card">
+              <div class="kpi-label">Comandas emitidas</div>
+              <div class="kpi-val">${currentComandasCount}</div>
+            </div>
+          ` : ''}
           <div class="kpi-card">
             <div class="kpi-label">Mesas atendidas</div>
             <div class="kpi-val">${totalTables}</div>
@@ -158,7 +174,7 @@ export async function renderDailySummaryView({ container }) {
                 <div style="min-width:0; flex:1;">
                   <strong>${escapeHtml(c.label || 'Corte')}</strong>
                   <div style="font-size:0.76rem; color:var(--muted);">
-                    ${escapeHtml(formatDateTimeShort(c.fecha))} · ${c.totalTables || 0} mesas · ${c.totalOrders || 0} pedidos · ${c.totalItems || 0} ítems
+                    ${escapeHtml(formatDateTimeShort(c.fecha))} · ${c.comandasCount || 0} comandas · ${c.totalTables || 0} mesas · ${c.totalOrders || 0} pedidos · ${c.totalItems || 0} ítems
                   </div>
                   ${topProds ? `<div style="font-size:0.74rem; color:var(--muted); margin-top:2px;">${escapeHtml(topProds)}</div>` : ''}
                 </div>
@@ -218,6 +234,7 @@ export async function renderDailySummaryView({ container }) {
     if (e.target.closest('#btn-create-cut')) {
       const jornadaSummary = await getOrdersSummaryByPeriod({ period: 'jornada' });
       const label = await openCreateCutModal({
+        comandasCount: jornadaSummary.currentComandasCount,
         totalOrders: jornadaSummary.totalOrders,
         totalItems: jornadaSummary.totalItems,
         totalAmount: jornadaSummary.totalAmount,

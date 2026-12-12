@@ -140,6 +140,7 @@ class EscPosEncoder {
 export function buildKitchenTicket({
   tableLabel,
   customerName = '',
+  comandaNumber = null,
   items = [],
   paperWidth = 80,
   isAddition = false,
@@ -152,9 +153,10 @@ export function buildKitchenTicket({
   const enc = new EscPosEncoder();
   const now = new Date();
   const timeOnly = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  const numTag = comandaNumber ? ` #${String(comandaNumber).padStart(3, '0')}` : '';
   const headerTitle = isReprint
-    ? 'COMANDA COMPLETA'
-    : (isAddition ? 'ADICION COCINA' : 'COMANDA COCINA');
+    ? `COMANDA COMPLETA${numTag}`
+    : (isAddition ? `ADICION${numTag}` : `COMANDA${numTag}`);
 
   enc.align('center').bold(true).size('double');
   enc.line(headerTitle);
@@ -170,10 +172,13 @@ export function buildKitchenTicket({
   enc.line(padLine('Fecha/Hora:', formatDateTime(now), cols));
   enc.line(dash);
 
+  let ticketTotal = 0;
   for (const item of items) {
     const qty = Number(item.qty) || 1;
+    const lineTotal = (Number(item.price) || 0) * qty;
+    ticketTotal += lineTotal;
     enc.bold(true).size('tall');
-    for (const row of wrapText(`${qty}x ${item.name}`, cols)) {
+    for (const row of printRowWrap(`${qty}x ${item.name}`, formatMoney(lineTotal), cols)) {
       enc.line(row);
     }
     enc.size('normal').bold(false);
@@ -196,6 +201,10 @@ export function buildKitchenTicket({
   }
 
   enc.line(dash);
+  enc.bold(true).size('tall');
+  enc.line(padLine('TOTAL:', formatMoney(ticketTotal), cols));
+  enc.size('normal').bold(false);
+  enc.line(dash);
   enc.align('center').line('Mardonio Chicharroneria Cafe');
   enc.cut(autoCut);
   if (beep) enc.beep(2, 2);
@@ -205,6 +214,7 @@ export function buildKitchenTicket({
 export function buildVoidKitchenTicket({
   tableLabel,
   customerName = '',
+  comandaNumber = null,
   item,
   qtyRemoved = 1,
   paperWidth = 80,
@@ -216,9 +226,12 @@ export function buildVoidKitchenTicket({
   const enc = new EscPosEncoder();
   const now = new Date();
   const timeOnly = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  const voidHeader = comandaNumber
+    ? `ANULAR #${String(comandaNumber).padStart(3, '0')}`
+    : 'ANULAR EN COCINA';
 
   enc.align('center').bold(true).size('double');
-  enc.line('ANULAR EN COCINA');
+  enc.line(voidHeader);
   enc.line(String(tableLabel || 'MESA').toUpperCase());
   if (customerName && String(customerName).trim()) {
     enc.size('tall');

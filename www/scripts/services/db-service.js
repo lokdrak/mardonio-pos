@@ -76,6 +76,7 @@ export function createEmptyTable(number) {
     seatedAt: null,
     orderSentAt: null,
     servedAt: null,
+    comandaNumber: null,
     items: [],
     alertAckWait: false,
     alertAckKitchen: false,
@@ -244,8 +245,24 @@ export async function getJornadaCuts() {
     .sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
 }
 
+export function formatComandaNumber(num) {
+  return `#${String(Number(num) || 0).padStart(3, '0')}`;
+}
+
+export async function getNextComandaNumber() {
+  const settings = await getSettings();
+  const next = (Number(settings.kitchenTicketSeq) || 0) + 1;
+  await putRecord('settings', {
+    key: 'app_config',
+    value: { ...settings, kitchenTicketSeq: next },
+  });
+  return next;
+}
+
 export async function createJornadaCut({ label = '', orders = [], sinceIso = null }) {
   const now = new Date();
+  const settings = await getSettings();
+  const comandasCount = Number(settings.kitchenTicketSeq) || 0;
   const totalOrders = orders.length;
   const totalTables = orders.filter(
     (s) => s.isTable !== false && s.tableId !== 'takeaway' && !String(s.tableLabel || '').startsWith('Para Llevar'),
@@ -263,6 +280,7 @@ export async function createJornadaCut({ label = '', orders = [], sinceIso = nul
     fecha: now.toISOString(),
     dateKey: toLocalDateKey(now),
     sinceIso,
+    comandasCount,
     totalOrders,
     totalTables,
     totalItems,
@@ -270,11 +288,19 @@ export async function createJornadaCut({ label = '', orders = [], sinceIso = nul
     productsBreakdown,
   };
   const id = await addRecord('cash_shifts', cut);
+  await putRecord('settings', {
+    key: 'app_config',
+    value: { ...settings, kitchenTicketSeq: 0 },
+  });
   return { ...cut, id };
 }
 
 export async function getOrdersSummaryByPeriod({ period = 'jornada', specificDate = '' } = {}) {
-  const [allSales, cuts] = await Promise.all([getAll('sales'), getJornadaCuts()]);
+  const [allSales, cuts, settings] = await Promise.all([
+    getAll('sales'),
+    getJornadaCuts(),
+    getSettings(),
+  ]);
   const now = new Date();
   const todayKey = toLocalDateKey(now);
   const lastCut = cuts[0] || null;
@@ -317,5 +343,6 @@ export async function getOrdersSummaryByPeriod({ period = 'jornada', specificDat
     productsBreakdown: aggregateProductsFromOrders(orders),
     cuts,
     lastCut,
+    currentComandasCount: Number(settings.kitchenTicketSeq) || 0,
   };
 }

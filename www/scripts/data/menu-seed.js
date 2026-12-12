@@ -25,6 +25,7 @@ export const DEFAULT_SETTINGS = {
   theme: 'light',
   catalogVersion: 3,
   salonVersion: 2,
+  kitchenTicketSeq: 0,
 };
 
 export const OPTION_PRESETS = {
