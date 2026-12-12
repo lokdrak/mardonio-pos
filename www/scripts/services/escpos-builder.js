@@ -215,8 +215,11 @@ export function buildVoidKitchenTicket({
   tableLabel,
   customerName = '',
   comandaNumber = null,
-  item,
+  item = null,
+  items = null,
   qtyRemoved = 1,
+  isFullOrder = false,
+  reason = '',
   paperWidth = 80,
   autoCut = true,
   beep = true,
@@ -226,9 +229,10 @@ export function buildVoidKitchenTicket({
   const enc = new EscPosEncoder();
   const now = new Date();
   const timeOnly = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-  const voidHeader = comandaNumber
-    ? `ANULAR #${String(comandaNumber).padStart(3, '0')}`
-    : 'ANULAR EN COCINA';
+  const numTag = comandaNumber ? ` #${String(comandaNumber).padStart(3, '0')}` : '';
+  const voidHeader = isFullOrder
+    ? `ANULAR COMANDA${numTag}`
+    : (comandaNumber ? `ANULAR ITEM${numTag}` : 'ANULAR EN COCINA');
 
   enc.align('center').bold(true).size('double');
   enc.line(voidHeader);
@@ -241,23 +245,37 @@ export function buildVoidKitchenTicket({
   enc.line(timeOnly);
   enc.size('normal').bold(false).align('left');
   enc.line(dash);
-  enc.bold(true).size('tall');
-  for (const row of wrapText(`-${qtyRemoved}x ${item?.name || 'Producto'}`, cols)) {
-    enc.line(row);
-  }
-  enc.size('normal').bold(false);
 
-  if (Array.isArray(item?.options) && item.options.length > 0) {
-    for (const opt of item.options) {
-      for (const row of wrapText(`   (${opt.label}: ${opt.value})`, cols)) {
+  const list = Array.isArray(items) && items.length > 0 ? items : (item ? [item] : []);
+  for (const target of list) {
+    const qty = Array.isArray(items) && items.length > 0 ? (Number(target.qty) || 1) : (Number(qtyRemoved) || 1);
+    enc.bold(true).size('tall');
+    for (const row of wrapText(`-${qty}x ${target?.name || 'Producto'}`, cols)) {
+      enc.line(row);
+    }
+    enc.size('normal').bold(false);
+
+    if (Array.isArray(target?.options) && target.options.length > 0) {
+      for (const opt of target.options) {
+        for (const row of wrapText(`   (${opt.label}: ${opt.value})`, cols)) {
+          enc.line(row);
+        }
+      }
+    }
+    if (target?.note && target.note.trim()) {
+      for (const row of wrapText(`   NOTA: ${target.note.trim()}`, cols)) {
         enc.line(row);
       }
     }
   }
-  if (item?.note && item.note.trim()) {
-    for (const row of wrapText(`   NOTA: ${item.note.trim()}`, cols)) {
+
+  if (reason && String(reason).trim()) {
+    enc.line('');
+    enc.bold(true);
+    for (const row of wrapText(`MOTIVO: ${String(reason).trim()}`, cols)) {
       enc.line(row);
     }
+    enc.bold(false);
   }
 
   enc.line(dash);

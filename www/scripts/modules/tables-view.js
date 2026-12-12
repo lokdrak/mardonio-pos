@@ -17,6 +17,7 @@ const STATUS_LABELS = {
   esperando_atencion: 'Sin atender',
   esperando_pedido: 'En cocina',
   servida: 'Servida',
+  unida: 'Unida',
 };
 
 function tableSvgIcon() {
@@ -73,9 +74,13 @@ export async function renderTablesView({ container, onOpenTablePos, onOpenTakeaw
     const timing = evaluateTableTiming(t, settings, now);
     const total = getTableTotal(t);
     const showTimer = t.status === 'esperando_atencion' || t.status === 'esperando_pedido';
+    const parentNum = String(t.mergedInto || '').replace('mesa-', '');
     const badgeText = timing.isAlert
       ? (timing.alertType === 'wait' ? 'ATENDER YA' : 'APURAR COCINA')
       : STATUS_LABELS[t.status] || 'Libre';
+    const timerDisplay = showTimer
+      ? formatElapsed(timing.elapsedMs)
+      : (t.status === 'servida' ? 'Servida' : (t.status === 'unida' ? `Unida a Mesa ${parentNum}` : 'Disponible'));
 
     return `
       <div class="table-card ${timing.isAlert ? 'is-alert' : ''}"
@@ -89,7 +94,7 @@ export async function renderTablesView({ container, onOpenTablePos, onOpenTakeaw
         <div class="table-svg-wrap">${tableSvgIcon()}</div>
 
         <div class="table-timer" data-timer-for="${escapeHtml(t.id)}">
-          ${showTimer ? formatElapsed(timing.elapsedMs) : (t.status === 'servida' ? 'Servida' : 'Disponible')}
+          ${escapeHtml(timerDisplay)}
         </div>
 
         <div class="table-meta-row">
@@ -206,6 +211,11 @@ export async function renderTablesView({ container, onOpenTablePos, onOpenTakeaw
     const table = tables.find((t) => t.id === tableId);
     if (!table) return;
 
+    if (table.status === 'unida' && table.mergedInto) {
+      onOpenTablePos(table.mergedInto);
+      return;
+    }
+
     if (table.status === 'libre') {
       table.status = 'esperando_atencion';
       table.seatedAt = Date.now();
@@ -285,5 +295,13 @@ export async function resetTableToFree(tableId) {
   const num = Number(String(tableId).replace('mesa-', '')) || 1;
   clearAlertCooldown(`wait-${tableId}`);
   clearAlertCooldown(`kitchen-${tableId}`);
+  const allTables = await getAll('tables');
   await putRecord('tables', createEmptyTable(num));
+  for (const t of allTables) {
+    if (t.mergedInto === tableId) {
+      clearAlertCooldown(`wait-${t.id}`);
+      clearAlertCooldown(`kitchen-${t.id}`);
+      await putRecord('tables', createEmptyTable(t.number));
+    }
+  }
 }

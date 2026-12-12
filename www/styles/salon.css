@@ -110,6 +110,14 @@
   color: var(--table-served-accent);
 }
 
+.table-card[data-status="unida"] {
+  background: var(--bg-card-alt);
+  border-style: dashed;
+  border-color: var(--border-gold);
+  color: var(--muted);
+  opacity: 0.82;
+}
+
 .table-card.is-alert {
   border-color: var(--table-alert) !important;
   background: var(--table-alert-bg) !important;

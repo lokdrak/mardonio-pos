@@ -17,10 +17,11 @@ import { printEscPosPayload } from '../services/printer-service.js';
 import { escapeHtml, formatElapsed, formatMoney, showConfirmModal, showToast } from '../utils/ui-utils.js';
 import { openCustomizeModal } from './customize-modal.js';
 import {
+  applyTableMerge,
+  openMergeTableModal,
   openMoveTableModal,
   openVoidItemModal,
-  renderOrderActionsHtml,
-  renderOrderItemCardHtml,
+  renderPosLayoutHtml,
 } from './pos-actions-modal.js';
 import { evaluateTableTiming, resetTableToFree } from './tables-view.js';
 
@@ -89,88 +90,19 @@ export async function renderPosView({ container, tableId, onBackToSalon, onSwitc
         ? 'Servida'
         : 'Nueva';
 
-    container.innerHTML = `
-      <div class="pos-split">
-        <section class="pos-catalog-pane">
-          <div class="pos-table-bar">
-            <div class="pos-table-info">
-              <button type="button" id="pos-btn-back" class="btn-secondary" style="padding:7px 11px;">← Salón</button>
-              <span class="pos-table-name">${escapeHtml(table.label)}</span>
-              ${table.comandaNumber ? `
-                <span class="pos-timer-pill">Comanda ${escapeHtml(formatComandaNumber(table.comandaNumber))}</span>
-              ` : ''}
-              <span id="pos-active-timer-pill" class="pos-timer-pill ${timing.isAlert ? 'is-alert' : ''}"
-                data-table-id="${escapeHtml(table.id)}">${escapeHtml(timerText)}</span>
-            </div>
-            <div class="pos-table-tools">
-              ${isTakeaway ? `
-                <input id="pos-takeaway-customer" type="text" class="form-input takeaway-name-input"
-                  placeholder="Nombre del cliente (opcional)" value="${escapeHtml(table.customerName || '')}">
-              ` : `
-                <button type="button" id="pos-btn-move-table" class="btn-secondary" style="padding:7px 11px;">
-                  ⇄ Mover mesa
-                </button>
-              `}
-              ${!isTakeaway && !items.some((it) => it.sentToKitchen) ? `
-                <button type="button" id="pos-btn-free-table" class="btn-secondary" style="padding:7px 11px; color:var(--crimson);">
-                  ✕ Cancelar mesa
-                </button>
-              ` : ''}
-            </div>
-          </div>
-
-          <div class="category-bar">
-            ${MENU_CATEGORIES.map((c) => `
-              <button type="button" class="category-chip ${activeCategory === c.id ? 'active' : ''}" data-cat="${escapeHtml(c.id)}">
-                ${escapeHtml(c.label)}
-              </button>
-            `).join('')}
-          </div>
-
-          <div class="products-grid">
-            ${filteredMenu.map((p) => `
-              <button type="button" class="prod-card ${p.available === false ? 'unavailable' : ''}" data-open-prod="${escapeHtml(p.id)}">
-                <div class="prod-card-name">${escapeHtml(p.name)}</div>
-                <div class="prod-card-footer">
-                  <span class="prod-card-price">${formatMoney(p.price)}</span>
-                  <span class="prod-card-hint">+ Elegir</span>
-                </div>
-              </button>
-            `).join('')}
-          </div>
-        </section>
-
-        <aside class="pos-order-pane">
-          <div class="order-pane-header">
-            <h3>Comanda (${items.reduce((n, it) => n + (Number(it.qty) || 1), 0)})</h3>
-            ${pendingItems.length > 0 ? `
-              <span class="order-item-tag pending">${pendingItems.length} por enviar</span>
-            ` : '<span class="order-item-tag sent">Todo enviado</span>'}
-          </div>
-
-          <div class="order-items-scroll">
-            ${items.length === 0 ? `
-              <p style="text-align:center; color:var(--muted); margin:32px 0;">
-                Toca un plato para elegir opciones y agregarlo a ${escapeHtml(table.label)}.
-              </p>
-            ` : items.map((it, idx) => renderOrderItemCardHtml(it, idx)).join('')}
-          </div>
-
-          <div class="order-pane-footer">
-            <div class="order-total-row">
-              <span>Total pedido</span>
-              <span>${formatMoney(subtotal)}</span>
-            </div>
-            <div class="order-actions-grid">
-              ${renderOrderActionsHtml({ isTakeaway, table, items, pendingItems })}
-            </div>
-          </div>
-        </aside>
-      </div>
-      <button type="button" id="pos-mobile-fab" class="mobile-order-fab">
-        Comanda (${items.reduce((n, it) => n + (Number(it.qty) || 1), 0)}) · ${formatMoney(subtotal)}
-      </button>
-    `;
+    container.innerHTML = renderPosLayoutHtml({
+      isTakeaway,
+      table,
+      items,
+      pendingItems,
+      subtotal,
+      timing,
+      timerText,
+      comandaLabel: table.comandaNumber ? formatComandaNumber(table.comandaNumber) : '',
+      categories: MENU_CATEGORIES,
+      activeCategory,
+      filteredMenu,
+    });
   };
 
   paint();
@@ -190,6 +122,18 @@ export async function renderPosView({ container, tableId, onBackToSalon, onSwitc
 
     if (e.target.closest('#pos-btn-back')) {
       onBackToSalon();
+      return;
+    }
+
+    if (e.target.closest('#pos-btn-merge-table')) {
+      const allTables = await getAll('tables');
+      const candidateTables = allTables.filter((t) => t.id !== table.id && t.status !== 'unida');
+      const target = await openMergeTableModal({ currentTable: table, candidateTables });
+      if (!target) return;
+
+      await applyTableMerge({ table, target, allTables, putRecord });
+      showToast(`${table.label} unidas`);
+      paint();
       return;
     }
 
@@ -289,7 +233,7 @@ export async function renderPosView({ container, tableId, onBackToSalon, onSwitc
       const target = table.items[idx];
       if (!target) return;
       if (target.sentToKitchen) {
-        const res = await openVoidItemModal({ item: target });
+        const res = await openVoidItemModal({ item: target, isFullOrder: false });
         if (!res.confirmed) return;
         if (res.printVoid) {
           const voidPayload = buildVoidKitchenTicket({
@@ -298,6 +242,7 @@ export async function renderPosView({ container, tableId, onBackToSalon, onSwitc
             comandaNumber: table.comandaNumber || null,
             item: target,
             qtyRemoved: 1,
+            reason: res.reason,
             paperWidth: settings.kitchenPaperWidth,
             autoCut: settings.autoCut,
           });
@@ -334,6 +279,68 @@ export async function renderPosView({ container, tableId, onBackToSalon, onSwitc
       }
       await saveTable();
       paint();
+      return;
+    }
+
+    const voidItemBtn = e.target.closest('[data-void-item]');
+    if (voidItemBtn) {
+      const idx = Number(voidItemBtn.dataset.voidItem);
+      const target = table.items[idx];
+      if (!target) return;
+      const res = await openVoidItemModal({ item: target, isFullOrder: false });
+      if (!res.confirmed) return;
+      if (res.printVoid) {
+        const voidPayload = buildVoidKitchenTicket({
+          tableLabel: table.label,
+          customerName: table.customerName || '',
+          comandaNumber: table.comandaNumber || null,
+          item: target,
+          qtyRemoved: Number(target.qty) || 1,
+          reason: res.reason,
+          paperWidth: settings.kitchenPaperWidth,
+          autoCut: settings.autoCut,
+        });
+        await printEscPosPayload(voidPayload, {
+          target: 'kitchen',
+          previewTitle: `Anular Ítem · ${table.label}`,
+        });
+      }
+      table.items.splice(idx, 1);
+      await saveTable();
+      showToast('Ítem anulado');
+      paint();
+      return;
+    }
+
+    if (e.target.closest('#pos-btn-void-order')) {
+      const sentItems = table.items.filter((it) => it.sentToKitchen);
+      const comandaLabel = table.comandaNumber ? formatComandaNumber(table.comandaNumber) : '';
+      const res = await openVoidItemModal({ items: sentItems, isFullOrder: true, comandaLabel });
+      if (!res.confirmed) return;
+
+      if (res.printVoid && sentItems.length > 0) {
+        const voidPayload = buildVoidKitchenTicket({
+          tableLabel: table.label,
+          customerName: table.customerName || '',
+          comandaNumber: table.comandaNumber || null,
+          items: sentItems,
+          isFullOrder: true,
+          reason: res.reason,
+          paperWidth: settings.kitchenPaperWidth,
+          autoCut: settings.autoCut,
+        });
+        await printEscPosPayload(voidPayload, {
+          target: 'kitchen',
+          previewTitle: `Anular Comanda ${comandaLabel} · ${table.label}`,
+        });
+      }
+      if (isTakeaway) {
+        takeawayDraft = null;
+      } else {
+        await resetTableToFree(table.id);
+      }
+      showToast(`Comanda anulada y ${table.label} liberada`);
+      onBackToSalon();
       return;
     }
 

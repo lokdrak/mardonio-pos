@@ -1,7 +1,160 @@
 /**
- * Modales táctiles auxiliares para el POS: mover mesa y anular ítem en cocina.
+ * Modales táctiles auxiliares y plantillas de cabecera/ítems para el POS.
  */
 import { escapeHtml, formatMoney } from '../utils/ui-utils.js';
+
+const VOID_REASONS = ['Error mesera', 'Cliente cambió', 'Cliente se retiró', 'Sin stock'];
+
+export async function applyTableMerge({ table, target, allTables, putRecord }) {
+  const mergedSet = new Set([
+    ...(table.mergedTableIds || []),
+    target.id,
+    ...(target.mergedTableIds || []),
+  ]);
+  mergedSet.delete(table.id);
+  table.mergedTableIds = Array.from(mergedSet);
+
+  const allNums = [table.number, ...table.mergedTableIds.map((id) => Number(String(id).replace('mesa-', '')) || 0)]
+    .filter((n) => n > 0)
+    .sort((a, b) => a - b);
+  table.label = `Mesa ${allNums.join(' + ')}`;
+
+  if (Array.isArray(target.items) && target.items.length > 0) {
+    table.items = [...(table.items || []), ...target.items];
+  }
+  if (target.seatedAt && (!table.seatedAt || target.seatedAt < table.seatedAt)) {
+    table.seatedAt = target.seatedAt;
+  }
+  if (target.orderSentAt && (!table.orderSentAt || target.orderSentAt < table.orderSentAt)) {
+    table.orderSentAt = target.orderSentAt;
+  }
+  if (table.status === 'esperando_atencion' && target.status === 'esperando_pedido') {
+    table.status = 'esperando_pedido';
+  }
+
+  await putRecord('tables', table);
+  await putRecord('tables', {
+    ...target,
+    status: 'unida',
+    mergedInto: table.id,
+    mergedTableIds: [],
+    items: [],
+    seatedAt: null,
+    orderSentAt: null,
+    servedAt: null,
+  });
+  for (const childId of target.mergedTableIds || []) {
+    const child = allTables.find((t) => t.id === childId);
+    if (child) {
+      await putRecord('tables', { ...child, status: 'unida', mergedInto: table.id });
+    }
+  }
+}
+
+export function renderPosLayoutHtml({
+  isTakeaway,
+  table,
+  items,
+  pendingItems,
+  subtotal,
+  timing,
+  timerText,
+  comandaLabel,
+  categories,
+  activeCategory,
+  filteredMenu,
+}) {
+  const totalCount = items.reduce((n, it) => n + (Number(it.qty) || 1), 0);
+  return `
+    <div class="pos-split">
+      <section class="pos-catalog-pane">
+        ${renderPosTableBarHtml({ isTakeaway, table, items, timing, timerText, comandaLabel })}
+        <div class="category-bar">
+          ${categories.map((c) => `
+            <button type="button" class="category-chip ${activeCategory === c.id ? 'active' : ''}" data-cat="${escapeHtml(c.id)}">
+              ${escapeHtml(c.label)}
+            </button>
+          `).join('')}
+        </div>
+        <div class="products-grid">
+          ${filteredMenu.map((p) => `
+            <button type="button" class="prod-card ${p.available === false ? 'unavailable' : ''}" data-open-prod="${escapeHtml(p.id)}">
+              <div class="prod-card-name">${escapeHtml(p.name)}</div>
+              <div class="prod-card-footer">
+                <span class="prod-card-price">${formatMoney(p.price)}</span>
+                <span class="prod-card-hint">+ Elegir</span>
+              </div>
+            </button>
+          `).join('')}
+        </div>
+      </section>
+      <aside class="pos-order-pane">
+        <div class="order-pane-header">
+          <h3>Comanda (${totalCount})</h3>
+          ${pendingItems.length > 0 ? `
+            <span class="order-item-tag pending">${pendingItems.length} por enviar</span>
+          ` : '<span class="order-item-tag sent">Todo enviado</span>'}
+        </div>
+        <div class="order-items-scroll">
+          ${items.length === 0 ? `
+            <p style="text-align:center; color:var(--muted); margin:32px 0;">
+              Toca un plato para elegir opciones y agregarlo a ${escapeHtml(table.label)}.
+            </p>
+          ` : items.map((it, idx) => renderOrderItemCardHtml(it, idx)).join('')}
+        </div>
+        <div class="order-pane-footer">
+          <div class="order-total-row">
+            <span>Total pedido</span>
+            <span>${formatMoney(subtotal)}</span>
+          </div>
+          <div class="order-actions-grid">
+            ${renderOrderActionsHtml({ isTakeaway, table, items, pendingItems })}
+          </div>
+        </div>
+      </aside>
+    </div>
+    <button type="button" id="pos-mobile-fab" class="mobile-order-fab">
+      Comanda (${totalCount}) · ${formatMoney(subtotal)}
+    </button>
+  `;
+}
+
+export function renderPosTableBarHtml({ isTakeaway, table, items, timing, timerText, comandaLabel }) {
+  const hasSentItems = items.some((it) => it.sentToKitchen);
+  return `
+    <div class="pos-table-bar">
+      <div class="pos-table-info">
+        <button type="button" id="pos-btn-back" class="btn-secondary" style="padding:7px 11px;">← Salón</button>
+        <span class="pos-table-name">${escapeHtml(table.label)}</span>
+        ${comandaLabel ? `<span class="pos-timer-pill">Comanda ${escapeHtml(comandaLabel)}</span>` : ''}
+        <span id="pos-active-timer-pill" class="pos-timer-pill ${timing.isAlert ? 'is-alert' : ''}"
+          data-table-id="${escapeHtml(table.id)}">${escapeHtml(timerText)}</span>
+      </div>
+      <div class="pos-table-tools">
+        ${isTakeaway ? `
+          <input id="pos-takeaway-customer" type="text" class="form-input takeaway-name-input"
+            placeholder="Nombre del cliente (opcional)" value="${escapeHtml(table.customerName || '')}">
+        ` : `
+          <button type="button" id="pos-btn-merge-table" class="btn-secondary" style="padding:7px 11px;">
+            ⊕ Juntar
+          </button>
+          <button type="button" id="pos-btn-move-table" class="btn-secondary" style="padding:7px 11px;">
+            ⇄ Mover
+          </button>
+        `}
+        ${hasSentItems ? `
+          <button type="button" id="pos-btn-void-order" class="btn-secondary" style="padding:7px 11px; color:var(--crimson);">
+            ✕ Anular comanda
+          </button>
+        ` : (!isTakeaway ? `
+          <button type="button" id="pos-btn-free-table" class="btn-secondary" style="padding:7px 11px; color:var(--crimson);">
+            ✕ Cancelar mesa
+          </button>
+        ` : '')}
+      </div>
+    </div>
+  `;
+}
 
 export function renderOrderActionsHtml({ isTakeaway, table, items, pendingItems }) {
   const sendBtn = `
@@ -65,8 +218,12 @@ export function renderOrderItemCardHtml(it, idx) {
           <strong>${it.qty}</strong>
           <button type="button" class="qty-btn" data-item-inc="${idx}">+</button>
         </div>
-        <div style="display:flex; align-items:center; gap:8px;">
-          ${!it.sentToKitchen ? `<button type="button" class="prod-custom-btn" data-edit-item="${idx}">Editar</button>` : ''}
+        <div style="display:flex; align-items:center; gap:6px;">
+          ${it.sentToKitchen ? `
+            <button type="button" class="prod-custom-btn" style="color:var(--crimson);" data-void-item="${idx}">Anular</button>
+          ` : `
+            <button type="button" class="prod-custom-btn" data-edit-item="${idx}">Editar</button>
+          `}
           <strong>${formatMoney((Number(it.price) || 0) * (Number(it.qty) || 1))}</strong>
         </div>
       </div>
@@ -78,7 +235,6 @@ export function openMoveTableModal({ currentTable, freeTables = [] }) {
   return new Promise((resolve) => {
     const backdrop = document.createElement('div');
     backdrop.className = 'modal-backdrop';
-
     const sorted = [...freeTables].sort((a, b) => (a.number || 0) - (b.number || 0));
 
     backdrop.innerHTML = `
@@ -90,11 +246,8 @@ export function openMoveTableModal({ currentTable, freeTables = [] }) {
           </div>
           <button type="button" class="modal-close-btn" data-action="cancel">&times;</button>
         </div>
-
         ${sorted.length === 0 ? `
-          <p style="margin:8px 0; color:var(--muted); text-align:center;">
-            No hay mesas libres disponibles en este momento.
-          </p>
+          <p style="margin:8px 0; color:var(--muted); text-align:center;">No hay mesas libres disponibles.</p>
         ` : `
           <div class="move-tables-grid">
             ${sorted.map((t) => `
@@ -104,7 +257,6 @@ export function openMoveTableModal({ currentTable, freeTables = [] }) {
             `).join('')}
           </div>
         `}
-
         <button type="button" class="btn-secondary" data-action="cancel">Cancelar</button>
       </div>
     `;
@@ -122,36 +274,100 @@ export function openMoveTableModal({ currentTable, freeTables = [] }) {
         resolve(chosen);
       }
     });
-
     document.body.appendChild(backdrop);
   });
 }
 
-export function openVoidItemModal({ item }) {
+export function openMergeTableModal({ currentTable, candidateTables = [] }) {
   return new Promise((resolve) => {
     const backdrop = document.createElement('div');
     backdrop.className = 'modal-backdrop';
+    const sorted = [...candidateTables].sort((a, b) => (a.number || 0) - (b.number || 0));
 
     backdrop.innerHTML = `
       <div class="modal-card" role="dialog" aria-modal="true">
         <div class="modal-header">
-          <h3>Quitar ítem enviado</h3>
+          <div>
+            <h3>Juntar con ${escapeHtml(currentTable.label)}</h3>
+            <span style="font-size:0.82rem; color:var(--muted);">Elige una mesa libre u ocupada para unirla</span>
+          </div>
           <button type="button" class="modal-close-btn" data-action="cancel">&times;</button>
         </div>
+        ${sorted.length === 0 ? `
+          <p style="margin:8px 0; color:var(--muted); text-align:center;">No hay mesas disponibles para juntar.</p>
+        ` : `
+          <div class="move-tables-grid">
+            ${sorted.map((t) => {
+              const count = (t.items || []).reduce((n, it) => n + (Number(it.qty) || 1), 0);
+              const sub = t.status === 'libre' ? 'Libre' : `Ocupada · ${count} ítems`;
+              return `
+                <button type="button" class="btn-secondary move-table-btn" data-merge-table="${escapeHtml(t.id)}">
+                  <div>${escapeHtml(t.label)}</div>
+                  <div style="font-size:0.72rem; color:var(--muted); font-weight:600;">${escapeHtml(sub)}</div>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        `}
+        <button type="button" class="btn-secondary" data-action="cancel">Cancelar</button>
+      </div>
+    `;
 
-        <p style="margin:0; font-size:0.94rem; line-height:1.45;">
-          <strong>${escapeHtml(item?.name || 'Producto')}</strong> ya fue enviado a cocina.
-          ¿Seguro que deseas reducir/quitar 1 unidad?
-        </p>
+    backdrop.addEventListener('click', (e) => {
+      if (e.target === backdrop || e.target.closest('[data-action="cancel"]')) {
+        backdrop.remove();
+        resolve(null);
+        return;
+      }
+      const btn = e.target.closest('[data-merge-table]');
+      if (btn) {
+        const chosen = sorted.find((t) => t.id === btn.dataset.mergeTable) || null;
+        backdrop.remove();
+        resolve(chosen);
+      }
+    });
+    document.body.appendChild(backdrop);
+  });
+}
 
+export function openVoidItemModal({ item = null, items = [], isFullOrder = false, comandaLabel = '' }) {
+  return new Promise((resolve) => {
+    const backdrop = document.createElement('div');
+    backdrop.className = 'modal-backdrop';
+    let selectedReason = '';
+
+    const title = isFullOrder
+      ? `Anular Comanda ${comandaLabel || ''}`.trim()
+      : 'Anular ítem enviado';
+    const desc = isFullOrder
+      ? `Se anularán ${items.length} ítem(s) enviados a cocina y se liberará la mesa sin contarse como atendida.`
+      : `<strong>${escapeHtml(item?.name || 'Producto')}</strong> ya fue enviado a cocina.`;
+
+    backdrop.innerHTML = `
+      <div class="modal-card" role="dialog" aria-modal="true">
+        <div class="modal-header">
+          <h3>${escapeHtml(title)}</h3>
+          <button type="button" class="modal-close-btn" data-action="cancel">&times;</button>
+        </div>
+        <p style="margin:0; font-size:0.9rem; line-height:1.4;">${desc}</p>
+        <div class="option-group-block">
+          <div class="option-group-label">Motivo rápido (opcional)</div>
+          <div class="option-chips-wrap" id="void-reason-chips">
+            ${VOID_REASONS.map((r) => `
+              <button type="button" class="option-chip" data-reason="${escapeHtml(r)}">${escapeHtml(r)}</button>
+            `).join('')}
+          </div>
+        </div>
+        <div class="form-row" style="margin-bottom:4px;">
+          <input id="void-reason-input" type="text" class="form-input" placeholder="Otro motivo (opcional)">
+        </div>
         <label style="display:flex; align-items:center; gap:8px; font-size:0.88rem; cursor:pointer;">
           <input id="void-print-check" type="checkbox" checked>
-          <span>Imprimir aviso <strong>"ANULAR EN COCINA"</strong></span>
+          <span>Imprimir aviso de anulación en cocina</span>
         </label>
-
         <div style="display:flex; gap:10px; justify-content:flex-end; margin-top:4px;">
           <button type="button" class="btn-secondary" data-action="cancel">Cancelar</button>
-          <button type="button" class="btn-danger" data-action="confirm">Sí, quitar</button>
+          <button type="button" class="btn-danger" data-action="confirm">Confirmar anulación</button>
         </div>
       </div>
     `;
@@ -159,16 +375,25 @@ export function openVoidItemModal({ item }) {
     backdrop.addEventListener('click', (e) => {
       if (e.target === backdrop || e.target.closest('[data-action="cancel"]')) {
         backdrop.remove();
-        resolve({ confirmed: false, printVoid: false });
+        resolve({ confirmed: false, printVoid: false, reason: '' });
+        return;
+      }
+      const chip = e.target.closest('[data-reason]');
+      if (chip) {
+        selectedReason = selectedReason === chip.dataset.reason ? '' : chip.dataset.reason;
+        backdrop.querySelectorAll('[data-reason]').forEach((b) => {
+          b.classList.toggle('active', b.dataset.reason === selectedReason);
+        });
         return;
       }
       if (e.target.closest('[data-action="confirm"]')) {
         const printVoid = Boolean(backdrop.querySelector('#void-print-check')?.checked);
+        const customText = backdrop.querySelector('#void-reason-input')?.value.trim() || '';
+        const reason = customText || selectedReason;
         backdrop.remove();
-        resolve({ confirmed: true, printVoid });
+        resolve({ confirmed: true, printVoid, reason });
       }
     });
-
     document.body.appendChild(backdrop);
   });
 }
