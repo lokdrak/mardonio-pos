@@ -29,12 +29,23 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Build Debug APK
+      - name: Decode Release Keystore
+        run: |
+          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > android/app/mardonio-release.p12
+
+      - name: Build Signed Release APK
         working-directory: android
-        run: chmod +x ./gradlew && ./gradlew assembleDebug --stacktrace
+        env:
+          ANDROID_KEYSTORE_FILE: ${{ github.workspace }}/android/app/mardonio-release.p12
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_VERSION_CODE: ${{ github.run_number }}
+          ANDROID_VERSION_NAME: 1.0.${{ github.run_number }}
+        run: chmod +x ./gradlew && ./gradlew assembleRelease --stacktrace
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: Mardonio-POS
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: android/app/build/outputs/apk/release/app-release.apk
