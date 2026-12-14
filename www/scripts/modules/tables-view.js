@@ -3,14 +3,21 @@
  */
 import {
   createEmptyTable,
+  createTakeawayOrder,
   getAll,
   getSettings,
+  getTakeawayQueue,
   getTodayDailyStats,
   putRecord,
   recordCompletedOrder,
+  saveTakeawayOrder,
 } from '../services/db-service.js';
 import { clearAlertCooldown, playTapFeedback, triggerAlertWithCooldown } from '../services/alarm-service.js';
 import { escapeHtml, formatElapsed, formatMoney, showConfirmModal, showToast } from '../utils/ui-utils.js';
+import { openTakeawayQueueModal } from './takeaway-queue-modal.js';
+
+let isTicking = false;
+let lastAlertSignature = '';
 
 const STATUS_LABELS = {
   libre: 'Libre',
@@ -62,10 +69,11 @@ function getTableTotal(table) {
 }
 
 export async function renderTablesView({ container, onOpenTablePos, onOpenTakeaway }) {
-  const [tablesRaw, settings, dailyStats] = await Promise.all([
+  const [tablesRaw, settings, dailyStats, takeawayQueue] = await Promise.all([
     getAll('tables'),
     getSettings(),
     getTodayDailyStats(),
+    getTakeawayQueue(),
   ]);
   const tables = tablesRaw.sort((a, b) => (a.number || 0) - (b.number || 0));
   const now = Date.now();
@@ -139,14 +147,30 @@ export async function renderTablesView({ container, onOpenTablePos, onOpenTakeaw
           <span class="daily-stat-pill">Mesas atendidas hoy: <strong>${dailyStats.totalTables}</strong></span>
           <span class="daily-stat-pill">Pedidos del día: <strong>${dailyStats.totalOrders}</strong></span>
         </div>
-        <button type="button" id="btn-open-takeaway" class="btn-brass">Para Llevar / Barra</button>
+        <button type="button" id="btn-open-takeaway" class="btn-brass">
+          Para Llevar / Barra${takeawayQueue.length > 0 ? ` (${takeawayQueue.length})` : ''}
+        </button>
       </div>
     </div>
     <div class="tables-grid">${cardsHtml}</div>
   `;
 
-  container.querySelector('#btn-open-takeaway')?.addEventListener('click', () => {
-    onOpenTakeaway();
+  container.querySelector('#btn-open-takeaway')?.addEventListener('click', async () => {
+    if (takeawayQueue.length === 0) {
+      const created = createTakeawayOrder(1);
+      await saveTakeawayOrder(created);
+      onOpenTakeaway(created.id);
+      return;
+    }
+    const res = await openTakeawayQueueModal({ queue: takeawayQueue });
+    if (!res) return;
+    if (res.action === 'new') {
+      const created = createTakeawayOrder(takeawayQueue.length + 1);
+      await saveTakeawayOrder(created);
+      onOpenTakeaway(created.id);
+    } else if (res.action === 'open' && res.id) {
+      onOpenTakeaway(res.id);
+    }
   });
 
   container.onclick = async (e) => {
@@ -234,68 +258,78 @@ export async function renderTablesView({ container, onOpenTablePos, onOpenTakeaw
 }
 
 export async function tickGlobalTimers({ alertBarEl, alertListEl, onJumpToTable }) {
-  const [tables, settings] = await Promise.all([getAll('tables'), getSettings()]);
-  const now = Date.now();
-  const activeAlerts = [];
+  if (isTicking) return;
+  isTicking = true;
+  try {
+    const [tables, settings] = await Promise.all([getAll('tables'), getSettings()]);
+    const now = Date.now();
+    const activeAlerts = [];
 
-  for (const t of tables) {
-    const timing = evaluateTableTiming(t, settings, now);
-    const timerNode = document.querySelector(`[data-timer-for="${t.id}"]`);
-    if (timerNode && (t.status === 'esperando_atencion' || t.status === 'esperando_pedido')) {
-      timerNode.textContent = formatElapsed(timing.elapsedMs);
-    }
+    for (const t of tables) {
+      const timing = evaluateTableTiming(t, settings, now);
+      const timerNode = document.querySelector(`[data-timer-for="${t.id}"]`);
+      if (timerNode && (t.status === 'esperando_atencion' || t.status === 'esperando_pedido')) {
+        timerNode.textContent = formatElapsed(timing.elapsedMs);
+      }
 
-    const cardNode = document.querySelector(`.table-card[data-table-id="${t.id}"]`);
-    const badgeNode = document.querySelector(`[data-badge-for="${t.id}"]`);
-    if (cardNode) {
-      cardNode.classList.toggle('is-alert', timing.isAlert);
-    }
-    if (badgeNode && timing.isAlert) {
-      badgeNode.textContent = timing.alertType === 'wait' ? 'ATENDER YA' : 'APURAR COCINA';
-    }
+      const cardNode = document.querySelector(`.table-card[data-table-id="${t.id}"]`);
+      const badgeNode = document.querySelector(`[data-badge-for="${t.id}"]`);
+      if (cardNode) {
+        cardNode.classList.toggle('is-alert', timing.isAlert);
+      }
+      if (badgeNode && timing.isAlert) {
+        badgeNode.textContent = timing.alertType === 'wait' ? 'ATENDER YA' : 'APURAR COCINA';
+      }
 
-    if (timing.isAlert) {
-      activeAlerts.push({ table: t, timing });
-      triggerAlertWithCooldown(`${timing.alertType}-${t.id}`, timing.alertType, settings.soundEnabled);
-    }
-  }
-
-  const posTimerPill = document.getElementById('pos-active-timer-pill');
-  if (posTimerPill && posTimerPill.dataset.tableId) {
-    const activeTable = tables.find((t) => t.id === posTimerPill.dataset.tableId);
-    if (activeTable) {
-      const timing = evaluateTableTiming(activeTable, settings, now);
-      if (activeTable.status === 'esperando_atencion' || activeTable.status === 'esperando_pedido') {
-        posTimerPill.textContent = `${STATUS_LABELS[activeTable.status]} · ${formatElapsed(timing.elapsedMs)}`;
-        posTimerPill.classList.toggle('is-alert', timing.isAlert);
+      if (timing.isAlert) {
+        activeAlerts.push({ table: t, timing });
+        triggerAlertWithCooldown(`${timing.alertType}-${t.id}`, timing.alertType, settings.soundEnabled);
       }
     }
-  }
 
-  if (alertBarEl && alertListEl) {
-    if (activeAlerts.length === 0) {
-      alertBarEl.hidden = true;
-      alertListEl.innerHTML = '';
-    } else {
-      alertBarEl.hidden = false;
-      alertListEl.innerHTML = activeAlerts.map(({ table, timing }) => `
-        <button type="button" class="alert-chip-btn" data-alert-table="${escapeHtml(table.id)}">
-          ${escapeHtml(timing.alertMessage)}
-        </button>
-      `).join('');
-      alertListEl.onclick = (e) => {
-        const btn = e.target.closest('[data-alert-table]');
-        if (btn) onJumpToTable(btn.dataset.alertTable);
-      };
+    const posTimerPill = document.getElementById('pos-active-timer-pill');
+    if (posTimerPill && posTimerPill.dataset.tableId) {
+      const activeTable = tables.find((t) => t.id === posTimerPill.dataset.tableId);
+      if (activeTable) {
+        const timing = evaluateTableTiming(activeTable, settings, now);
+        if (activeTable.status === 'esperando_atencion' || activeTable.status === 'esperando_pedido') {
+          posTimerPill.textContent = `${STATUS_LABELS[activeTable.status]} · ${formatElapsed(timing.elapsedMs)}`;
+          posTimerPill.classList.toggle('is-alert', timing.isAlert);
+        }
+      }
     }
+
+    if (alertBarEl && alertListEl) {
+      const signature = activeAlerts.map(({ table, timing }) => `${table.id}:${timing.alertMessage}`).join('|');
+      if (signature !== lastAlertSignature) {
+        lastAlertSignature = signature;
+        if (activeAlerts.length === 0) {
+          alertBarEl.hidden = true;
+          alertListEl.innerHTML = '';
+        } else {
+          alertBarEl.hidden = false;
+          alertListEl.innerHTML = activeAlerts.map(({ table, timing }) => `
+            <button type="button" class="alert-chip-btn" data-alert-table="${escapeHtml(table.id)}">
+              ${escapeHtml(timing.alertMessage)}
+            </button>
+          `).join('');
+          alertListEl.onclick = (e) => {
+            const btn = e.target.closest('[data-alert-table]');
+            if (btn) onJumpToTable(btn.dataset.alertTable);
+          };
+        }
+      }
+    }
+  } finally {
+    isTicking = false;
   }
 }
 
-export async function resetTableToFree(tableId) {
+export async function resetTableToFree(tableId, { keepMergedChildren = false } = {}) {
   const num = Number(String(tableId).replace('mesa-', '')) || 1;
   clearAlertCooldown(`wait-${tableId}`);
   clearAlertCooldown(`kitchen-${tableId}`);
-  const allTables = await getAll('tables');
+  const allTables = keepMergedChildren ? [] : await getAll('tables');
   await putRecord('tables', createEmptyTable(num));
   for (const t of allTables) {
     if (t.mergedInto === tableId) {

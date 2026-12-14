@@ -1,12 +1,14 @@
 /**
  * Vista Ajustes: 2 Impresoras LAN (Cocina + Recepción), cronómetros/alertas y carta rápida.
  */
-import { MENU_CATEGORIES } from '../data/menu-seed.js';
+import { MENU_CATEGORIES, OPTION_PRESETS } from '../data/menu-seed.js';
 import { playKitchenAlert, playWaitAlert } from '../services/alarm-service.js';
-import { getAll, getSettings, putRecord, saveSettings } from '../services/db-service.js';
+import { exportFullBackupJson, parseAndRestoreBackupJson } from '../services/backup-service.js';
+import { deleteRecord, getAll, getSettings, putRecord, saveSettings } from '../services/db-service.js';
 import { buildTestTicket } from '../services/escpos-builder.js';
 import { printEscPosPayload, testPrinterConnection } from '../services/printer-service.js';
-import { escapeHtml, formatMoney, showToast } from '../utils/ui-utils.js';
+import { escapeHtml, formatMoney, showConfirmModal, showToast } from '../utils/ui-utils.js';
+import { openMenuEditorModal } from './menu-editor-modal.js';
 
 function renderPrinterBox({ idPrefix, title, host, port, paperWidth }) {
   return `
@@ -104,6 +106,10 @@ export async function renderSettingsView({ container, onThemeChange, onSettingsU
           <select id="new-prod-cat" class="form-input">
             ${MENU_CATEGORIES.filter((c) => c.id !== 'todos').map((c) => `<option value="${c.id}">${c.label}</option>`).join('')}
           </select>
+          <select id="new-prod-opt" class="form-input">
+            <option value="">Sin opciones</option>
+            ${Object.keys(OPTION_PRESETS).map((k) => `<option value="${escapeHtml(k)}">${escapeHtml(k)}</option>`).join('')}
+          </select>
           <button type="button" id="btn-add-prod" class="btn-primary">Agregar</button>
         </div>
 
@@ -117,12 +123,25 @@ export async function renderSettingsView({ container, onThemeChange, onSettingsU
               <div style="display:flex; align-items:center; gap:8px;">
                 <input type="number" step="0.5" min="0" class="form-input" style="width:88px; padding:6px 8px;"
                   value="${Number(m.price).toFixed(2)}" data-edit-price="${escapeHtml(m.id)}">
+                <button type="button" class="prod-custom-btn" data-edit-prod="${escapeHtml(m.id)}">Editar</button>
                 <button type="button" class="prod-custom-btn" data-toggle-avail="${escapeHtml(m.id)}">
                   ${m.available === false ? 'Agotado' : 'Disponible'}
                 </button>
               </div>
             </div>
           `).join('')}
+        </div>
+      </div>
+
+      <div class="card-box" style="grid-column: 1 / -1;">
+        <h3>Respaldo y Datos Locales</h3>
+        <p style="margin:0 0 10px; font-size:0.84rem; color:var(--muted);">
+          Descarga una copia completa de tu carta, mesas, ventas y cortes en formato JSON o restaura un respaldo previo.
+        </p>
+        <div class="backup-actions-row">
+          <button type="button" id="btn-export-backup" class="btn-brass">⬇ Exportar Respaldo JSON</button>
+          <button type="button" id="btn-import-backup" class="btn-secondary">⬆ Restaurar Respaldo JSON</button>
+          <input id="input-import-backup" type="file" accept=".json,application/json" hidden>
         </div>
       </div>
     </div>
@@ -145,6 +164,28 @@ export async function renderSettingsView({ container, onThemeChange, onSettingsU
   });
 
   container.onchange = async (e) => {
+    if (e.target.id === 'input-import-backup') {
+      const file = e.target.files?.[0];
+      e.target.value = '';
+      if (!file) return;
+      const ok = await showConfirmModal({
+        title: 'Restaurar respaldo',
+        message: 'Se reemplazarán los datos locales actuales (ventas, cortes, mesas y carta) por los del archivo. ¿Deseas continuar?',
+        confirmText: 'Sí, restaurar',
+        danger: true,
+      });
+      if (!ok) return;
+      try {
+        const text = await file.text();
+        const stats = await parseAndRestoreBackupJson(text);
+        showToast(`Respaldo restaurado (${stats.salesCount} ventas · ${stats.menuCount} productos)`);
+        await renderSettingsView({ container, onThemeChange, onSettingsUpdated });
+      } catch (err) {
+        showToast(err?.message || 'Error al restaurar respaldo', 'error', 3800);
+      }
+      return;
+    }
+
     const priceInput = e.target.closest('[data-edit-price]');
     if (priceInput) {
       const item = menuItems.find((m) => m.id === priceInput.dataset.editPrice);
@@ -216,10 +257,22 @@ export async function renderSettingsView({ container, onThemeChange, onSettingsU
       return;
     }
 
+    if (e.target.closest('#btn-export-backup')) {
+      const res = await exportFullBackupJson();
+      showToast(`Respaldo exportado: ${res.filename}`);
+      return;
+    }
+
+    if (e.target.closest('#btn-import-backup')) {
+      container.querySelector('#input-import-backup')?.click();
+      return;
+    }
+
     if (e.target.closest('#btn-add-prod')) {
       const name = container.querySelector('#new-prod-name').value.trim();
       const price = Number(container.querySelector('#new-prod-price').value) || 0;
       const category = container.querySelector('#new-prod-cat').value;
+      const optionGroup = container.querySelector('#new-prod-opt')?.value || '';
       if (!name || price <= 0) {
         showToast('Ingresa nombre y precio mayor a 0', 'error');
         return;
@@ -230,10 +283,27 @@ export async function renderSettingsView({ container, onThemeChange, onSettingsU
         price,
         category,
         available: true,
-        optionGroup: '',
+        optionGroup,
       };
       await putRecord('menu_items', newProd);
       showToast(`Agregado: ${name}`);
+      await renderSettingsView({ container, onThemeChange, onSettingsUpdated });
+      return;
+    }
+
+    const editProdBtn = e.target.closest('[data-edit-prod]');
+    if (editProdBtn) {
+      const item = menuItems.find((m) => m.id === editProdBtn.dataset.editProd);
+      if (!item) return;
+      const res = await openMenuEditorModal({ item });
+      if (!res) return;
+      if (res.action === 'delete') {
+        await deleteRecord('menu_items', res.id);
+        showToast(`Eliminado: ${item.name}`);
+      } else if (res.action === 'save') {
+        await putRecord('menu_items', res.item);
+        showToast(`Actualizado: ${res.item.name}`);
+      }
       await renderSettingsView({ container, onThemeChange, onSettingsUpdated });
       return;
     }

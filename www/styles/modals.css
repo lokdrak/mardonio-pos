@@ -98,6 +98,112 @@
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
 }
 
+.custom-addon-quick-row {
+  margin-top: 8px;
+}
+
+.takeaway-queue-list,
+.split-items-list,
+.stock-items-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 46dvh;
+  overflow-y: auto;
+}
+
+.takeaway-queue-row,
+.stock-item-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border-gold);
+  background: var(--bg-card-alt);
+  color: var(--cream);
+  text-align: left;
+  cursor: pointer;
+}
+
+.takeaway-queue-row.is-active {
+  border-color: var(--gold-bright);
+  background: var(--tint-soft);
+}
+
+.takeaway-queue-info,
+.stock-item-row > div:first-child {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.takeaway-queue-info span,
+.stock-item-row span {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.takeaway-queue-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.stock-item-row.is-out {
+  opacity: 0.65;
+}
+
+.split-item-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-card-alt);
+}
+
+.split-item-row.is-selected {
+  border-color: var(--gold-bright);
+  background: var(--tint-soft);
+}
+
+.split-item-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.split-item-info span {
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+.split-item-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.split-line-total {
+  min-width: 68px;
+  text-align: right;
+  font-size: 0.88rem;
+}
+
+.backup-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
 /* Cobro */
 .pay-methods-grid {
   display: grid;

@@ -397,3 +397,50 @@ export function buildTestTicket({
   enc.beep(2, 2);
   return enc.build();
 }
+
+export function buildJornadaCutTicket({
+  cut,
+  storeInfo = {},
+  paperWidth = 80,
+  autoCut = true,
+}) {
+  const cols = getCols(paperWidth);
+  const sep = '='.repeat(cols);
+  const dash = '-'.repeat(cols);
+  const enc = new EscPosEncoder();
+
+  enc.align('center').bold(true).size('tall');
+  enc.line(storeInfo.brandName || 'Mardonio Chicharroneria Cafe');
+  enc.size('normal').bold(false);
+  enc.line(sep);
+  enc.bold(true).line('CORTE DE JORNADA / CIERRE');
+  enc.bold(false).line(cut?.label || 'Corte de jornada');
+  enc.align('left').line(dash);
+  enc.line(padLine('Fecha/Hora:', formatDateTime(cut?.fecha), cols));
+  enc.line(padLine('Comandas emitidas:', String(cut?.comandasCount || 0), cols));
+  enc.line(padLine('Mesas atendidas:', String(cut?.totalTables || 0), cols));
+  enc.line(padLine('Pedidos:', String(cut?.totalOrders || 0), cols));
+  enc.line(padLine('Items servidos:', String(cut?.totalItems || 0), cols));
+  enc.line(dash);
+  enc.bold(true).size('tall');
+  enc.line(padLine('TOTAL REF:', formatMoney(cut?.totalAmount || 0), cols));
+  enc.size('normal').bold(false);
+  enc.line(dash);
+  enc.bold(true).line('PRODUCTOS SALIDOS').bold(false);
+
+  const list = Array.isArray(cut?.productsBreakdown) ? cut.productsBreakdown : [];
+  if (list.length === 0) {
+    enc.line('Sin productos registrados.');
+  } else {
+    for (const p of list) {
+      for (const row of printRowWrap(`${p.qty}x ${p.name}`, formatMoney(p.total || 0), cols)) {
+        enc.line(row);
+      }
+    }
+  }
+
+  enc.line(sep);
+  enc.align('center').line('Mardonio Chicharroneria Cafe');
+  enc.cut(autoCut);
+  return enc.build();
+}

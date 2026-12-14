@@ -53,11 +53,15 @@ async function navigateTo(view, tableId = null) {
   const container = document.getElementById('view-container');
   if (!container) return;
 
+  container.onclick = null;
+  container.oninput = null;
+  container.onchange = null;
+
   if (view === 'salon') {
     await renderTablesView({
       container,
       onOpenTablePos: (id) => navigateTo('pos', id),
-      onOpenTakeaway: () => navigateTo('pos', 'takeaway'),
+      onOpenTakeaway: (orderId = 'takeaway') => navigateTo('pos', orderId),
     });
   } else if (view === 'pos') {
     await renderPosView({

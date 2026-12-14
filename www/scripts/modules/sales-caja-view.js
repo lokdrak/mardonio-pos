@@ -1,12 +1,17 @@
 /**
  * Vista Resumen: Conteo por jornada/día, productos salidos, cortes e historial multi-fecha.
  */
+import { MENU_CATEGORIES, STORE_INFO } from '../data/menu-seed.js';
+import { exportOrdersCsv } from '../services/backup-service.js';
 import {
   createJornadaCut,
   getOrdersSummaryByPeriod,
+  getSettings,
   putRecord,
   toLocalDateKey,
 } from '../services/db-service.js';
+import { buildJornadaCutTicket } from '../services/escpos-builder.js';
+import { printEscPosPayload } from '../services/printer-service.js';
 import { escapeHtml, formatMoney, showConfirmModal, showToast } from '../utils/ui-utils.js';
 
 let activePeriod = 'jornada';
@@ -43,6 +48,11 @@ function openCreateCutModal({ comandasCount, totalOrders, totalItems, totalAmoun
           <input id="cut-label-input" type="text" class="form-input" value="${escapeHtml(defaultLabel)}" placeholder="Ej. Corte Turno Mañana">
         </div>
 
+        <label style="display:flex; align-items:center; gap:8px; font-size:0.88rem; cursor:pointer;">
+          <input id="cut-print-check" type="checkbox" checked>
+          <span>Imprimir ticket de corte</span>
+        </label>
+
         <div style="display:flex; gap:10px; justify-content:flex-end;">
           <button type="button" class="btn-secondary" data-action="cancel">Cancelar</button>
           <button type="button" class="btn-primary" data-action="save">Guardar Corte</button>
@@ -57,9 +67,10 @@ function openCreateCutModal({ comandasCount, totalOrders, totalItems, totalAmoun
         return;
       }
       if (e.target.closest('[data-action="save"]')) {
-        const val = backdrop.querySelector('#cut-label-input')?.value.trim() || defaultLabel;
+        const label = backdrop.querySelector('#cut-label-input')?.value.trim() || defaultLabel;
+        const shouldPrint = Boolean(backdrop.querySelector('#cut-print-check')?.checked);
         backdrop.remove();
-        resolve(val);
+        resolve({ label, shouldPrint });
       }
     });
 
@@ -110,9 +121,14 @@ export async function renderDailySummaryView({ container }) {
               value="${escapeHtml(selectedDate)}" title="Buscar por fecha exacta">
           </div>
 
-          <button type="button" id="btn-create-cut" class="btn-brass">
-            ✂ Hacer Corte
-          </button>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <button type="button" id="btn-export-csv" class="btn-secondary">
+              ⬇ CSV
+            </button>
+            <button type="button" id="btn-create-cut" class="btn-brass">
+              ✂ Hacer Corte
+            </button>
+          </div>
         </div>
 
         <div class="kpi-row">
@@ -178,7 +194,10 @@ export async function renderDailySummaryView({ container }) {
                   </div>
                   ${topProds ? `<div style="font-size:0.74rem; color:var(--muted); margin-top:2px;">${escapeHtml(topProds)}</div>` : ''}
                 </div>
-                <strong>${formatMoney(c.totalAmount || 0)}</strong>
+                <div style="display:flex; align-items:center; gap:8px;">
+                  <strong>${formatMoney(c.totalAmount || 0)}</strong>
+                  <button type="button" class="prod-custom-btn" data-print-cut="${c.id}" title="Imprimir corte">🖨</button>
+                </div>
               </div>
             `;
           }).join('')}
@@ -231,23 +250,54 @@ export async function renderDailySummaryView({ container }) {
       return;
     }
 
+    if (e.target.closest('#btn-export-csv')) {
+      const { filename, count } = exportOrdersCsv({ orders, periodLabel: activePeriod });
+      showToast(`Exportado ${filename} (${count} pedidos)`);
+      return;
+    }
+
     if (e.target.closest('#btn-create-cut')) {
       const jornadaSummary = await getOrdersSummaryByPeriod({ period: 'jornada' });
-      const label = await openCreateCutModal({
+      const res = await openCreateCutModal({
         comandasCount: jornadaSummary.currentComandasCount,
         totalOrders: jornadaSummary.totalOrders,
         totalItems: jornadaSummary.totalItems,
         totalAmount: jornadaSummary.totalAmount,
       });
-      if (!label) return;
-      await createJornadaCut({
-        label,
+      if (!res) return;
+      const cut = await createJornadaCut({
+        label: res.label,
         orders: jornadaSummary.orders,
         sinceIso: jornadaSummary.lastCut ? jornadaSummary.lastCut.fecha : null,
       });
-      showToast(`Corte "${label}" guardado`);
+      showToast(`Corte "${res.label}" guardado`);
+      if (res.shouldPrint) {
+        const settings = await getSettings();
+        const payload = buildJornadaCutTicket({
+          cut,
+          storeInfo: STORE_INFO,
+          paperWidth: settings.receiptPaperWidth,
+          autoCut: settings.autoCut,
+        });
+        await printEscPosPayload(payload, { target: 'receipt', previewTitle: `Corte · ${cut.label}` });
+      }
       activePeriod = 'jornada';
       await renderDailySummaryView({ container });
+      return;
+    }
+
+    const printCutBtn = e.target.closest('[data-print-cut]');
+    if (printCutBtn) {
+      const cut = cuts.find((c) => c.id === Number(printCutBtn.dataset.printCut));
+      if (!cut) return;
+      const settings = await getSettings();
+      const payload = buildJornadaCutTicket({
+        cut,
+        storeInfo: STORE_INFO,
+        paperWidth: settings.receiptPaperWidth,
+        autoCut: settings.autoCut,
+      });
+      await printEscPosPayload(payload, { target: 'receipt', previewTitle: `Corte · ${cut.label}` });
       return;
     }
 

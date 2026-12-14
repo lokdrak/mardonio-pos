@@ -67,6 +67,48 @@ export function deleteRecord(storeName, key) {
   return txStore(storeName, 'readwrite', (s) => s.delete(key));
 }
 
+export function clearStore(storeName) {
+  return txStore(storeName, 'readwrite', (s) => s.clear());
+}
+
+export function createTakeawayOrder(seqNum = 1) {
+  return {
+    id: `takeaway-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+    number: 0,
+    isTakeaway: true,
+    label: `Para Llevar #${seqNum}`,
+    customerName: '',
+    status: 'esperando_atencion',
+    seatedAt: Date.now(),
+    orderSentAt: null,
+    servedAt: null,
+    comandaNumber: null,
+    items: [],
+  };
+}
+
+export async function getTakeawayQueue() {
+  const row = await getByKey('settings', 'takeaway_queue');
+  return Array.isArray(row?.value) ? row.value : [];
+}
+
+export async function saveTakeawayOrder(order) {
+  const queue = await getTakeawayQueue();
+  const idx = queue.findIndex((o) => o.id === order.id);
+  const next = idx >= 0
+    ? queue.map((o, i) => (i === idx ? order : o))
+    : [...queue, order];
+  await putRecord('settings', { key: 'takeaway_queue', value: next });
+  return next;
+}
+
+export async function removeTakeawayOrder(orderId) {
+  const queue = await getTakeawayQueue();
+  const next = queue.filter((o) => o.id !== orderId);
+  await putRecord('settings', { key: 'takeaway_queue', value: next });
+  return next;
+}
+
 export function createEmptyTable(number) {
   return {
     id: `mesa-${number}`,
@@ -146,7 +188,20 @@ export async function seedIfNeeded() {
         available: prev ? prev.available !== false : item.available,
       });
     }
-    savedSettings.catalogVersion = 3;
+    savedSettings.catalogVersion = DEFAULT_SETTINGS.catalogVersion;
+    await putRecord('settings', { key: 'app_config', value: { ...DEFAULT_SETTINGS, ...savedSettings } });
+  } else if ((savedSettings.catalogVersion || 1) < DEFAULT_SETTINGS.catalogVersion) {
+    const prevVersion = savedSettings.catalogVersion || 1;
+    const existingMap = new Map(existingMenu.map((m) => [m.id, m]));
+    for (const item of MENU_ITEMS) {
+      if (!existingMap.has(item.id)) {
+        await putRecord('menu_items', item);
+      } else if (prevVersion < 6 && (item.id === 'taper-para-llevar' || item.id === 'vaso-para-llevar')) {
+        const existing = existingMap.get(item.id);
+        await putRecord('menu_items', { ...existing, price: 2.0 });
+      }
+    }
+    savedSettings.catalogVersion = DEFAULT_SETTINGS.catalogVersion;
     await putRecord('settings', { key: 'app_config', value: { ...DEFAULT_SETTINGS, ...savedSettings } });
   }
 
@@ -196,29 +251,12 @@ export async function recordCompletedOrder({ table, isTakeaway = false }) {
 }
 
 export async function getTodayDailyStats() {
-  const allSales = await getAll('sales');
-  const todayKey = toLocalDateKey(new Date());
-  const orders = allSales
-    .filter((s) => {
-      if (s.activo === false) return false;
-      const key = s.dateKey || toLocalDateKey(new Date(s.fecha));
-      return key === todayKey;
-    })
-    .sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
-
-  const totalTables = orders.filter(
-    (s) => s.isTable !== false && s.tableId !== 'takeaway' && s.tableLabel !== 'Para Llevar',
-  ).length;
-  const totalItems = orders.reduce(
-    (acc, s) => acc + (Number(s.itemCount) || (s.items || []).reduce((n, i) => n + (Number(i.qty) || 1), 0)),
-    0,
-  );
-
+  const summary = await getOrdersSummaryByPeriod({ period: 'hoy' });
   return {
-    orders,
-    totalOrders: orders.length,
-    totalTables,
-    totalItems,
+    orders: summary.orders,
+    totalOrders: summary.totalOrders,
+    totalTables: summary.totalTables,
+    totalItems: summary.totalItems,
   };
 }
 

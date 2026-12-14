@@ -5,6 +5,78 @@ import { escapeHtml, formatMoney } from '../utils/ui-utils.js';
 
 const VOID_REASONS = ['Error mesera', 'Cliente cambió', 'Cliente se retiró', 'Sin stock'];
 
+export function createTakeawayTable() {
+  return {
+    id: 'takeaway',
+    number: 0,
+    label: 'Para Llevar',
+    customerName: '',
+    status: 'esperando_atencion',
+    seatedAt: Date.now(),
+    orderSentAt: null,
+    servedAt: null,
+    comandaNumber: null,
+    items: [],
+  };
+}
+
+export function areOptionsEqual(optsA = [], optsB = []) {
+  if (optsA.length !== optsB.length) return false;
+  return optsA.every((a, i) => optsB[i] && a.id === optsB[i].id && a.value === optsB[i].value);
+}
+
+function normalizeSearchText(text = '') {
+  return String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+}
+
+export function filterMenuItems(menuItems = [], activeCategory = 'todos', searchQuery = '') {
+  const q = normalizeSearchText(searchQuery);
+  if (q) {
+    return menuItems.filter((m) => normalizeSearchText(m.name).includes(q));
+  }
+  return activeCategory === 'todos' ? menuItems : menuItems.filter((m) => m.category === activeCategory);
+}
+
+export function renderProductsGridHtml(filteredMenu = [], searchQuery = '') {
+  if (filteredMenu.length === 0) {
+    const q = String(searchQuery || '').trim();
+    return `<p class="products-empty-msg">${q ? `No se encontraron productos para «${escapeHtml(q)}».` : 'No hay productos en esta categoría.'}</p>`;
+  }
+  return filteredMenu.map((p) => `
+    <button type="button" class="prod-card ${p.available === false ? 'unavailable' : ''}" data-open-prod="${escapeHtml(p.id)}">
+      <div class="prod-card-name">${escapeHtml(p.name)}</div>
+      <div class="prod-card-footer">
+        <span class="prod-card-price">${formatMoney(p.price)}</span>
+        <span class="prod-card-hint">+ Elegir</span>
+      </div>
+    </button>
+  `).join('');
+}
+
+export function buildMovedTable(table, targetTable) {
+  const mergedIds = Array.isArray(table.mergedTableIds) ? [...table.mergedTableIds] : [];
+  let label = targetTable.label;
+  if (mergedIds.length > 0) {
+    const allNums = [targetTable.number, ...mergedIds.map((id) => Number(String(id).replace('mesa-', '')) || 0)]
+      .filter((n) => n > 0)
+      .sort((a, b) => a - b);
+    label = `Mesa ${allNums.join(' + ')}`;
+  }
+  return {
+    ...targetTable,
+    label,
+    mergedTableIds: mergedIds,
+    status: table.status,
+    seatedAt: table.seatedAt,
+    orderSentAt: table.orderSentAt,
+    servedAt: table.servedAt,
+    comandaNumber: table.comandaNumber || null,
+    items: table.items || [],
+    alertAckWait: table.alertAckWait || false,
+    alertAckKitchen: table.alertAckKitchen || false,
+  };
+}
+
 export async function applyTableMerge({ table, target, allTables, putRecord }) {
   const mergedSet = new Set([
     ...(table.mergedTableIds || []),
@@ -63,12 +135,21 @@ export function renderPosLayoutHtml({
   categories,
   activeCategory,
   filteredMenu,
+  searchQuery = '',
 }) {
   const totalCount = items.reduce((n, it) => n + (Number(it.qty) || 1), 0);
   return `
     <div class="pos-split">
       <section class="pos-catalog-pane">
         ${renderPosTableBarHtml({ isTakeaway, table, items, timing, timerText, comandaLabel })}
+        <div class="pos-search-row">
+          <div class="pos-search-bar">
+            <input id="pos-product-search" type="search" class="form-input pos-search-input"
+              placeholder="Buscar producto (ej. maracuya, pasion, taper...)" value="${escapeHtml(searchQuery)}" autocomplete="off">
+            <button type="button" id="pos-search-clear" class="pos-search-clear ${searchQuery ? '' : 'is-hidden'}" aria-label="Limpiar búsqueda">✕</button>
+          </div>
+          <button type="button" id="pos-btn-custom-addon" class="btn-brass pos-custom-addon-btn">+ Adicional</button>
+        </div>
         <div class="category-bar">
           ${categories.map((c) => `
             <button type="button" class="category-chip ${activeCategory === c.id ? 'active' : ''}" data-cat="${escapeHtml(c.id)}">
@@ -77,15 +158,7 @@ export function renderPosLayoutHtml({
           `).join('')}
         </div>
         <div class="products-grid">
-          ${filteredMenu.map((p) => `
-            <button type="button" class="prod-card ${p.available === false ? 'unavailable' : ''}" data-open-prod="${escapeHtml(p.id)}">
-              <div class="prod-card-name">${escapeHtml(p.name)}</div>
-              <div class="prod-card-footer">
-                <span class="prod-card-price">${formatMoney(p.price)}</span>
-                <span class="prod-card-hint">+ Elegir</span>
-              </div>
-            </button>
-          `).join('')}
+          ${renderProductsGridHtml(filteredMenu, searchQuery)}
         </div>
       </section>
       <aside class="pos-order-pane">
@@ -131,7 +204,18 @@ export function renderPosTableBarHtml({ isTakeaway, table, items, timing, timerT
           data-table-id="${escapeHtml(table.id)}">${escapeHtml(timerText)}</span>
       </div>
       <div class="pos-table-tools">
+        <button type="button" id="pos-btn-quick-stock" class="btn-secondary" style="padding:7px 11px;">
+          Stock
+        </button>
+        ${items.length > 0 ? `
+          <button type="button" id="pos-btn-split-check" class="btn-secondary" style="padding:7px 11px;">
+            ÷ Dividir
+          </button>
+        ` : ''}
         ${isTakeaway ? `
+          <button type="button" id="pos-btn-takeaway-queue" class="btn-secondary" style="padding:7px 11px;">
+            ⇄ Cola
+          </button>
           <input id="pos-takeaway-customer" type="text" class="form-input takeaway-name-input"
             placeholder="Nombre del cliente (opcional)" value="${escapeHtml(table.customerName || '')}">
         ` : `

@@ -1,7 +1,7 @@
 /**
  * Modal táctil de personalización de plato, adicionales con costo y nota para cocina.
  */
-import { OPTION_PRESETS } from '../data/menu-seed.js';
+import { getPackagingAddonsForCategory, OPTION_PRESETS } from '../data/menu-seed.js';
 import { escapeHtml, formatMoney } from '../utils/ui-utils.js';
 
 export function buildDefaultOptions(optionGroup) {
@@ -15,9 +15,9 @@ export function buildDefaultOptions(optionGroup) {
     }));
 }
 
-export function openCustomizeModal({ item, existingOrderItem = null }) {
+export function openCustomizeModal({ item, existingOrderItem = null, isTakeaway = false }) {
   return new Promise((resolve) => {
-    const groups = OPTION_PRESETS[item.optionGroup] || [];
+    const groups = [...(OPTION_PRESETS[item.optionGroup] || []), ...getPackagingAddonsForCategory(item.category)];
     const choiceGroups = groups.filter((g) => g.type !== 'addon');
     const addonGroups = groups.filter((g) => g.type === 'addon');
 
@@ -28,7 +28,8 @@ export function openCustomizeModal({ item, existingOrderItem = null }) {
     const selectedMap = new Map(currentOpts.map((o) => [o.id, o.value]));
     const selectedAddons = new Set(
       addonGroups
-        .filter((g) => currentOpts.some((o) => o.id === g.id) || (!existingOrderItem && g.defaultSelected))
+        .filter((g) => currentOpts.some((o) => o.id === g.id)
+          || (!existingOrderItem && (g.defaultSelected || (isTakeaway && g.autoSelectOnTakeaway))))
         .map((g) => g.id),
     );
 
@@ -61,18 +62,28 @@ export function openCustomizeModal({ item, existingOrderItem = null }) {
         `;
       }).join('');
 
-      const addonsHtml = addonGroups.map((g) => {
-        const isActive = selectedAddons.has(g.id);
-        const priceTag = formatMoney(g.extraPrice || 0);
+      const addonByLabel = new Map();
+      for (const g of addonGroups) {
+        const list = addonByLabel.get(g.label) || [];
+        list.push(g);
+        addonByLabel.set(g.label, list);
+      }
+
+      const addonsHtml = Array.from(addonByLabel.entries()).map(([label, list]) => {
+        const chips = list.map((g) => {
+          const isActive = selectedAddons.has(g.id);
+          const priceTag = formatMoney(g.extraPrice || 0);
+          return `
+            <button type="button" class="option-chip addon-chip ${isActive ? 'active' : ''}"
+              data-addon-id="${escapeHtml(g.id)}">
+              ${isActive ? '✓' : '+'} ${escapeHtml(g.choiceLabel)} (+${escapeHtml(priceTag)})
+            </button>
+          `;
+        }).join('');
         return `
           <div class="option-group-block">
-            <div class="option-group-label">${escapeHtml(g.label)}</div>
-            <div class="option-chips-wrap">
-              <button type="button" class="option-chip addon-chip ${isActive ? 'active' : ''}"
-                data-addon-id="${escapeHtml(g.id)}">
-                ${isActive ? '✓' : '+'} ${escapeHtml(g.choiceLabel)} (+${escapeHtml(priceTag)})
-              </button>
-            </div>
+            <div class="option-group-label">${escapeHtml(label)}</div>
+            <div class="option-chips-wrap">${chips}</div>
           </div>
         `;
       }).join('');

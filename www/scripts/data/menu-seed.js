@@ -23,7 +23,7 @@ export const DEFAULT_SETTINGS = {
   soundEnabled: true,
   autoCut: true,
   theme: 'light',
-  catalogVersion: 3,
+  catalogVersion: 6,
   salonVersion: 2,
   kitchenTicketSeq: 0,
 };
@@ -55,7 +55,38 @@ export const OPTION_PRESETS = {
     { id: 'azucar', label: 'Azúcar', choices: ['Con azúcar', 'Poco azúcar', 'Sin azúcar'], default: 'Con azúcar' },
     { id: 'hielo', label: 'Hielo', choices: ['Sin hielo', 'Poco hielo', 'Con hielo'], default: 'Sin hielo' },
   ],
+  frozen: [
+    { id: 'dulzor', label: 'Dulzor', choices: ['Normal', 'Poco dulce', 'Sin azúcar'], default: 'Normal' },
+  ],
 };
+
+export const PACKAGING_ADDONS = {
+  taper: {
+    id: 'extra-taper-llevar',
+    type: 'addon',
+    label: 'Envase para llevar',
+    choiceLabel: 'Táper para llevar',
+    extraPrice: 2.0,
+    defaultSelected: false,
+    autoSelectOnTakeaway: true,
+  },
+  vaso: {
+    id: 'extra-vaso-llevar',
+    type: 'addon',
+    label: 'Envase para llevar',
+    choiceLabel: 'Vaso para llevar',
+    extraPrice: 2.0,
+    defaultSelected: false,
+    autoSelectOnTakeaway: true,
+  },
+};
+
+export function getPackagingAddonsForCategory(category) {
+  if (category === 'sanguches' || category === 'kilos') return [PACKAGING_ADDONS.taper];
+  if (category === 'cafes' || category === 'jugos') return [PACKAGING_ADDONS.vaso];
+  if (category === 'promos') return [PACKAGING_ADDONS.taper, PACKAGING_ADDONS.vaso];
+  return [];
+}
 
 export const MENU_CATEGORIES = [
   { id: 'todos', label: 'Todos' },
@@ -63,7 +94,7 @@ export const MENU_CATEGORIES = [
   { id: 'sanguches', label: 'Sánguches' },
   { id: 'kilos', label: 'Por Kilo / ½ Kg' },
   { id: 'cafes', label: 'Cafés' },
-  { id: 'jugos', label: 'Jugos 16 oz' },
+  { id: 'jugos', label: 'Jugos y Frozen' },
   { id: 'adicionales', label: 'Adicionales' },
 ];
 
@@ -221,6 +252,22 @@ export const MENU_ITEMS = [
     optionGroup: 'cafe-frio',
   },
   {
+    id: 'pasion-coffee',
+    category: 'cafes',
+    name: 'Pasión Coffee',
+    price: 15.0,
+    available: true,
+    optionGroup: 'cafe-frio',
+  },
+  {
+    id: 'jarrita-te',
+    category: 'cafes',
+    name: 'Jarrita de Té',
+    price: 12.0,
+    available: true,
+    optionGroup: 'cafe-caliente',
+  },
+  {
     id: 'jugo-papaya',
     category: 'jugos',
     name: 'Jugo de Papaya (16 oz)',
@@ -261,9 +308,49 @@ export const MENU_ITEMS = [
     optionGroup: 'jugos',
   },
   {
+    id: 'frozen-maracuya-1l',
+    category: 'jugos',
+    name: 'Frozen de Maracuyá (1 Litro)',
+    price: 20.0,
+    available: true,
+    optionGroup: 'frozen',
+  },
+  {
+    id: 'te-helado',
+    category: 'jugos',
+    name: 'Té Helado',
+    price: 12.0,
+    available: true,
+    optionGroup: 'cafe-frio',
+  },
+  {
+    id: 'te-frozen',
+    category: 'jugos',
+    name: 'Té Frozen',
+    price: 12.0,
+    available: true,
+    optionGroup: 'frozen',
+  },
+  {
     id: 'extra-salsa-criolla',
     category: 'adicionales',
     name: 'Cebolla / Salsa criolla',
+    price: 2.0,
+    available: true,
+    optionGroup: '',
+  },
+  {
+    id: 'taper-para-llevar',
+    category: 'adicionales',
+    name: 'Táper para llevar',
+    price: 2.0,
+    available: true,
+    optionGroup: '',
+  },
+  {
+    id: 'vaso-para-llevar',
+    category: 'adicionales',
+    name: 'Vaso para llevar',
     price: 2.0,
     available: true,
     optionGroup: '',
