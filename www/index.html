@@ -7,6 +7,7 @@
   <title>Mardonio POS · Salón e Impresión LAN</title>
   <link rel="icon" type="image/png" href="./assets/icon-192.png">
   <link rel="stylesheet" href="./styles/theme.css">
+  <link rel="stylesheet" href="./styles/navigation.css">
   <link rel="stylesheet" href="./styles/salon.css">
   <link rel="stylesheet" href="./styles/pos-layout.css">
   <link rel="stylesheet" href="./styles/modals.css">
@@ -17,7 +18,13 @@
   <div class="pos-app-shell">
     <header class="pos-topbar">
       <div class="topbar-brand">
-        <button type="button" id="btn-drawer-toggle" class="icon-btn drawer-toggle-btn" aria-label="Abrir menú principal" title="Menú">☰</button>
+        <button type="button" id="btn-drawer-toggle" class="icon-btn drawer-toggle-btn" aria-label="Abrir menú principal" title="Menú">
+          <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <line x1="4" y1="6" x2="20" y2="6"></line>
+            <line x1="4" y1="12" x2="20" y2="12"></line>
+            <line x1="4" y1="18" x2="20" y2="18"></line>
+          </svg>
+        </button>
         <img class="topbar-logo" src="./assets/logo-mardonio-oficial.webp" alt="Mardonio Café">
         <div class="topbar-title-wrap">
           <span class="topbar-title">Mardonio POS</span>
@@ -26,8 +33,23 @@
       </div>
 
       <nav id="topbar-nav" class="topbar-nav" aria-label="Accesos rápidos POS">
-        <button type="button" class="nav-tab-btn active" data-view="salon">🍽 Salón</button>
-        <button type="button" class="nav-tab-btn" data-view="pos">🧾 Pedido</button>
+        <button type="button" class="nav-tab-btn active" data-view="salon">
+          <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+            <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+            <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+            <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
+          </svg>
+          <span>Salón</span>
+        </button>
+        <button type="button" class="nav-tab-btn" data-view="pos">
+          <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3z"></path>
+            <line x1="9" y1="8" x2="15" y2="8"></line>
+            <line x1="9" y1="12" x2="15" y2="12"></line>
+          </svg>
+          <span>Pedido</span>
+        </button>
       </nav>
 
       <div class="topbar-tools">
@@ -35,7 +57,11 @@
           <span id="printer-status-dot" class="printer-dot"></span>
           <span id="printer-status-text">LAN</span>
         </button>
-        <button type="button" id="btn-theme-toggle" class="icon-btn" title="Cambiar tema">🌙</button>
+        <button type="button" id="btn-theme-toggle" class="icon-btn" title="Cambiar tema" aria-label="Cambiar tema">
+          <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        </button>
       </div>
     </header>
 
@@ -47,6 +73,44 @@
     <main class="pos-main">
       <section id="view-container" class="view-section"></section>
     </main>
+
+    <nav id="mobile-bottom-nav" class="mobile-bottom-nav" aria-label="Navegación móvil">
+      <button type="button" class="bottom-nav-btn active" data-view="salon">
+        <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+          <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+          <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+          <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
+        </svg>
+        <span>Salón</span>
+      </button>
+      <button type="button" class="bottom-nav-btn" data-view="pos">
+        <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3z"></path>
+          <line x1="9" y1="8" x2="15" y2="8"></line>
+          <line x1="9" y1="12" x2="15" y2="12"></line>
+        </svg>
+        <span>Pedido</span>
+      </button>
+      <button type="button" class="bottom-nav-btn" data-view="resumen">
+        <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"></path>
+          <rect x="9" y="3" width="6" height="4" rx="1"></rect>
+          <line x1="9" y1="12" x2="15" y2="12"></line>
+          <line x1="9" y1="16" x2="13" y2="16"></line>
+        </svg>
+        <span>Resumen</span>
+      </button>
+      <button type="button" id="btn-bottom-menu" class="bottom-nav-btn">
+        <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <line x1="4" y1="6" x2="20" y2="6"></line>
+          <line x1="4" y1="12" x2="20" y2="12"></line>
+          <line x1="4" y1="18" x2="20" y2="18"></line>
+        </svg>
+        <span>Menú</span>
+        <span id="bottom-low-stock-dot" class="bottom-nav-dot" hidden></span>
+      </button>
+    </nav>
   </div>
 
   <div id="nav-drawer-backdrop" class="nav-drawer-backdrop" hidden></div>
@@ -65,25 +129,68 @@
     <div class="nav-drawer-body">
       <div class="nav-drawer-group">Operación POS</div>
       <button type="button" class="nav-drawer-item active" data-view="salon">
-        <span>🍽 Salón</span>
+        <span class="nav-drawer-item-label">
+          <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+            <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+            <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+            <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
+          </svg>
+          <span>Salón</span>
+        </span>
       </button>
       <button type="button" class="nav-drawer-item" data-view="pos">
-        <span>🧾 Pedido actual</span>
+        <span class="nav-drawer-item-label">
+          <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3z"></path>
+            <line x1="9" y1="8" x2="15" y2="8"></line>
+            <line x1="9" y1="12" x2="15" y2="12"></line>
+          </svg>
+          <span>Pedido actual</span>
+        </span>
       </button>
       <button type="button" class="nav-drawer-item" data-view="resumen">
-        <span>📋 Resumen y Cortes</span>
+        <span class="nav-drawer-item-label">
+          <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"></path>
+            <rect x="9" y="3" width="6" height="4" rx="1"></rect>
+            <line x1="9" y1="12" x2="15" y2="12"></line>
+            <line x1="9" y1="16" x2="13" y2="16"></line>
+          </svg>
+          <span>Resumen y Cortes</span>
+        </span>
       </button>
 
       <div class="nav-drawer-group">Gestión / Administración</div>
       <button type="button" class="nav-drawer-item" data-view="inventario">
-        <span>📦 Inventario y Recetas</span>
+        <span class="nav-drawer-item-label">
+          <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"></path>
+            <polyline points="3.3 8.5 12 13 20.7 8.5"></polyline>
+            <line x1="12" y1="22" x2="12" y2="13"></line>
+          </svg>
+          <span>Inventario y Recetas</span>
+        </span>
         <span id="drawer-low-stock-badge" class="drawer-badge" hidden>0</span>
       </button>
       <button type="button" class="nav-drawer-item" data-view="finanzas">
-        <span>📊 Finanzas y Caja</span>
+        <span class="nav-drawer-item-label">
+          <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <line x1="18" y1="20" x2="18" y2="10"></line>
+            <line x1="12" y1="20" x2="12" y2="4"></line>
+            <line x1="6" y1="20" x2="6" y2="14"></line>
+          </svg>
+          <span>Finanzas y Caja</span>
+        </span>
       </button>
       <button type="button" class="nav-drawer-item" data-view="ajustes">
-        <span>⚙ Ajustes y Respaldo</span>
+        <span class="nav-drawer-item-label">
+          <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.41 1.11H21a2 2 0 0 1 0 4h-.09c-.64.09-1.15.51-1.51 1.09z"></path>
+          </svg>
+          <span>Ajustes y Respaldo</span>
+        </span>
       </button>
     </div>
   </aside>

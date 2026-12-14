@@ -29,13 +29,12 @@ const STATUS_LABELS = {
 
 function tableSvgIcon() {
   return `
-    <svg viewBox="0 0 80 80" fill="none" aria-hidden="true">
-      <rect x="24" y="6" width="32" height="10" rx="4" fill="currentColor" opacity="0.28"/>
-      <rect x="24" y="64" width="32" height="10" rx="4" fill="currentColor" opacity="0.28"/>
-      <rect x="6" y="24" width="10" height="32" rx="4" fill="currentColor" opacity="0.28"/>
-      <rect x="64" y="24" width="10" height="32" rx="4" fill="currentColor" opacity="0.28"/>
-      <rect x="18" y="18" width="44" height="44" rx="12" fill="currentColor" opacity="0.16" stroke="currentColor" stroke-width="3"/>
-      <circle cx="40" cy="40" r="8" fill="currentColor" opacity="0.4"/>
+    <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <rect x="16" y="16" width="32" height="32" rx="9" fill="currentColor" fill-opacity="0.08"/>
+      <line x1="25" y1="8" x2="39" y2="8" stroke-width="3"/>
+      <line x1="25" y1="56" x2="39" y2="56" stroke-width="3"/>
+      <line x1="8" y1="25" x2="8" y2="39" stroke-width="3"/>
+      <line x1="56" y1="25" x2="56" y2="39" stroke-width="3"/>
     </svg>
   `;
 }

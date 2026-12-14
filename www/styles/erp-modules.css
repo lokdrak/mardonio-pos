@@ -2,7 +2,7 @@
 
 .erp-shell {
   width: 100%;
-  max-width: 1360px;
+  max-width: 1380px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
@@ -32,9 +32,9 @@
 }
 
 .erp-btn-sm {
-  min-height: 40px;
-  padding: 8px 12px;
-  font-size: 0.84rem;
+  min-height: 38px;
+  padding: 7px 12px;
+  font-size: 0.83rem;
 }
 
 .erp-list {
@@ -51,10 +51,15 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 10px 12px;
-  border-radius: 12px;
-  background: var(--tint-soft);
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg-card-alt);
   border: 1px solid var(--border-subtle);
+  transition: border-color 0.15s ease;
+}
+
+.erp-row-card:hover {
+  border-color: var(--border-gold);
 }
 
 .erp-row-main {
@@ -66,6 +71,7 @@
   font-size: 0.8rem;
   color: var(--muted);
   margin-top: 3px;
+  font-variant-numeric: tabular-nums;
 }
 
 .erp-row-actions {
@@ -84,17 +90,17 @@
 }
 
 .erp-badge.badge-ok {
-  background: rgba(22, 163, 74, 0.16);
+  background: rgba(22, 163, 74, 0.14);
   color: var(--table-served-accent);
 }
 
 .erp-badge.badge-low {
-  background: rgba(217, 119, 6, 0.18);
+  background: rgba(217, 119, 6, 0.16);
   color: #d97706;
 }
 
 .erp-badge.badge-out {
-  background: rgba(220, 38, 38, 0.18);
+  background: rgba(220, 38, 38, 0.16);
   color: var(--table-alert);
 }
 
@@ -104,7 +110,7 @@
   border-radius: 8px;
   font-size: 0.74rem;
   background: var(--bg-card);
-  border: 1px solid var(--border-gold);
+  border: 1px solid var(--border-subtle);
   color: var(--muted);
 }
 
@@ -120,20 +126,30 @@
   gap: 10px;
 }
 
-.erp-modal-wide { max-width: 620px; }
+.erp-modal-wide {
+  max-width: 620px;
+}
 
 .erp-recipe-summary {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
   padding: 10px 12px;
-  border-radius: 12px;
+  border-radius: var(--radius-sm);
   background: var(--tint-soft);
   text-align: center;
 }
 
-.erp-recipe-summary span { display: block; font-size: 0.74rem; color: var(--muted); }
-.erp-recipe-summary strong { font-size: 1rem; }
+.erp-recipe-summary span {
+  display: block;
+  font-size: 0.74rem;
+  color: var(--muted);
+}
+
+.erp-recipe-summary strong {
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+}
 
 .erp-recipe-list {
   display: flex;
@@ -154,13 +170,14 @@
   font-size: 0.82rem;
   font-weight: 700;
   text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
 .erp-info-banner {
-  padding: 10px 12px;
-  border-radius: 12px;
-  background: rgba(217, 119, 6, 0.12);
-  border: 1px solid rgba(217, 119, 6, 0.35);
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: rgba(217, 119, 6, 0.11);
+  border: 1px solid rgba(217, 119, 6, 0.32);
   font-size: 0.84rem;
 }
 
@@ -189,10 +206,11 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 10px 12px;
-  border-radius: 12px;
+  padding: 12px;
+  border-radius: var(--radius-sm);
   background: var(--tint-soft);
   font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .erp-arqueo-breakdown > div {
@@ -208,139 +226,11 @@
   font-size: 1rem;
 }
 
-@media (max-width: 720px) {
-  .topbar-nav {
-    overflow-x: auto;
-    max-width: 100%;
-    scrollbar-width: none;
-  }
-  .topbar-nav::-webkit-scrollbar {
-    display: none;
-  }
-  .nav-tab-btn {
-    padding: 7px 10px;
-    font-size: 0.82rem;
-    white-space: nowrap;
-  }
-  .erp-form-grid-2,
-  .erp-form-grid-3 {
-    grid-template-columns: 1fr;
-  }
-  .erp-recipe-row {
-    grid-template-columns: 1fr 78px 60px 32px;
-  }
-}
-
-/* === Menú Lateral Desplegable (Navigation Drawer) y Mejoras Táctiles === */
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
-.drawer-toggle-btn {
-  min-width: 48px;
-  min-height: 44px;
-  font-size: 1.25rem;
-}
-
-.nav-drawer-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 90;
-  background: rgba(0, 0, 0, 0.45);
-  backdrop-filter: blur(3px);
-}
-
-.nav-drawer {
-  position: fixed;
-  top: 0;
-  left: 0;
-  bottom: 0;
-  z-index: 100;
-  width: min(300px, 84vw);
-  max-height: 100dvh;
-  background: var(--bg-card);
-  color: var(--cream);
-  border-right: 1px solid var(--border-gold);
-  box-shadow: 12px 0 32px rgba(0, 0, 0, 0.28);
-  transform: translateX(-105%);
-  transition: transform 0.22s ease;
-  display: flex;
-  flex-direction: column;
-}
-
-.nav-drawer.open {
-  transform: translateX(0);
-}
-
-.nav-drawer-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-.nav-drawer-body {
-  padding: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  overflow-y: auto;
-}
-
-.nav-drawer-group {
-  font-size: 0.72rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--muted);
-  padding: 10px 10px 4px;
-}
-
-.nav-drawer-item {
-  width: 100%;
-  min-height: 48px;
-  padding: 10px 14px;
-  border-radius: 12px;
-  border: 1px solid transparent;
-  background: transparent;
-  color: inherit;
-  font-size: 0.96rem;
-  font-weight: 600;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  cursor: pointer;
-  text-align: left;
-}
-
-.nav-drawer-item:hover {
-  background: var(--tint-soft);
-}
-
-.nav-drawer-item.active {
-  background: var(--tint-soft);
-  border-color: var(--border-gold);
-  color: var(--gold-bright);
-}
-
-.drawer-badge {
-  min-width: 24px;
-  height: 24px;
-  padding: 0 7px;
-  border-radius: 999px;
-  background: var(--table-alert);
-  color: #fff;
-  font-size: 0.76rem;
-  font-weight: 700;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-/* === Gráficos SVG, Rangos de Fecha y Compra Rápida === */
+/* Gráficos SVG, Rangos de Fecha y Compra Rápida */
 .erp-range-bar {
   display: flex;
   flex-wrap: wrap;
@@ -348,10 +238,28 @@
   gap: 8px;
 }
 
-.erp-date-input { width: auto; padding: 6px 10px; font-size: 0.84rem; }
-.erp-date-input.active, .erp-btn-sm.active { border-color: var(--gold-bright); }
-.erp-chart-wrap { display: flex; flex-direction: column; gap: 8px; }
-.erp-svg-chart { width: 100%; height: auto; max-height: 230px; }
+.erp-date-input {
+  width: auto;
+  padding: 6px 10px;
+  font-size: 0.84rem;
+}
+
+.erp-date-input.active,
+.erp-btn-sm.active {
+  border-color: var(--gold-bright);
+}
+
+.erp-chart-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.erp-svg-chart {
+  width: 100%;
+  height: auto;
+  max-height: 230px;
+}
 
 .erp-chart-legend {
   display: flex;
@@ -394,8 +302,15 @@
   pointer-events: none;
 }
 
-.erp-donut-center small { font-size: 0.72rem; color: var(--muted); }
-.erp-donut-center strong { font-size: 0.92rem; }
+.erp-donut-center small {
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.erp-donut-center strong {
+  font-size: 0.92rem;
+  font-variant-numeric: tabular-nums;
+}
 
 .erp-donut-legend {
   flex: 1;
@@ -411,6 +326,7 @@
   align-items: center;
   gap: 8px;
   font-size: 0.84rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .erp-batch-list {
@@ -428,6 +344,16 @@
   align-items: center;
 }
 
+@media (max-width: 720px) {
+  .erp-form-grid-2,
+  .erp-form-grid-3 {
+    grid-template-columns: 1fr;
+  }
+  .erp-recipe-row {
+    grid-template-columns: 1fr 78px 60px 32px;
+  }
+}
+
 @media (max-width: 600px) {
   .erp-header-bar {
     align-items: stretch;
@@ -440,12 +366,20 @@
     flex: 1 1 auto;
   }
   .erp-filter-bar > input,
-  .erp-filter-bar > select,
   .erp-range-bar > input,
   .erp-range-bar > button {
     flex: 1 1 130px;
     min-width: 0;
     max-width: none !important;
+  }
+  .erp-filter-bar > select {
+    flex: 1 1 160px;
+    min-width: 0;
+    max-width: none !important;
+  }
+  .erp-range-bar > span {
+    flex: 1 0 100%;
+    font-size: 0.8rem;
   }
   .erp-donut-layout {
     justify-content: center;
@@ -458,7 +392,7 @@
     grid-template-columns: 1fr 1fr 38px;
     padding: 8px;
     border-radius: 10px;
-    background: var(--tint-soft);
+    background: var(--bg-card-alt);
     border: 1px solid var(--border-subtle);
   }
   .erp-recipe-row .rec-ing-sel,

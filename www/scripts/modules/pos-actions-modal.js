@@ -47,7 +47,7 @@ export function renderProductsGridHtml(filteredMenu = [], searchQuery = '') {
       <div class="prod-card-name">${escapeHtml(p.name)}</div>
       <div class="prod-card-footer">
         <span class="prod-card-price">${formatMoney(p.price)}</span>
-        <span class="prod-card-hint">+ Elegir</span>
+        <span class="prod-card-plus" aria-hidden="true">+</span>
       </div>
     </button>
   `).join('');
@@ -145,7 +145,7 @@ export function renderPosLayoutHtml({
         <div class="pos-search-row">
           <div class="pos-search-bar">
             <input id="pos-product-search" type="search" class="form-input pos-search-input"
-              placeholder="Buscar producto (ej. maracuya, pasion, taper...)" value="${escapeHtml(searchQuery)}" autocomplete="off">
+              placeholder="Buscar producto..." value="${escapeHtml(searchQuery)}" autocomplete="off">
             <button type="button" id="pos-search-clear" class="pos-search-clear ${searchQuery ? '' : 'is-hidden'}" aria-label="Limpiar búsqueda">✕</button>
           </div>
           <button type="button" id="pos-btn-custom-addon" class="btn-brass pos-custom-addon-btn">+ Adicional</button>
@@ -161,12 +161,16 @@ export function renderPosLayoutHtml({
           ${renderProductsGridHtml(filteredMenu, searchQuery)}
         </div>
       </section>
+      <div id="pos-sheet-backdrop" class="pos-sheet-backdrop" hidden></div>
       <aside class="pos-order-pane">
         <div class="order-pane-header">
           <h3>Comanda (${totalCount})</h3>
-          ${pendingItems.length > 0 ? `
-            <span class="order-item-tag pending">${pendingItems.length} por enviar</span>
-          ` : '<span class="order-item-tag sent">Todo enviado</span>'}
+          <div class="order-pane-header-right">
+            ${pendingItems.length > 0 ? `
+              <span class="order-item-tag pending">${pendingItems.length} por enviar</span>
+            ` : '<span class="order-item-tag sent">Todo enviado</span>'}
+            <button type="button" id="pos-sheet-close" class="modal-close-btn pos-sheet-close" aria-label="Cerrar comanda">&times;</button>
+          </div>
         </div>
         <div class="order-items-scroll">
           ${items.length === 0 ? `
@@ -187,7 +191,8 @@ export function renderPosLayoutHtml({
       </aside>
     </div>
     <button type="button" id="pos-mobile-fab" class="mobile-order-fab">
-      Comanda (${totalCount}) · ${formatMoney(subtotal)}
+      <span class="mobile-order-fab-left">Ver comanda (${totalCount})</span>
+      <span class="mobile-order-fab-total">${formatMoney(subtotal)}</span>
     </button>
   `;
 }

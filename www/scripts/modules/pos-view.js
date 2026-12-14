@@ -121,6 +121,13 @@ export async function renderPosView({ container, tableId, onBackToSalon, onSwitc
     return false;
   };
 
+  let isMobileSheetOpen = false;
+  const syncMobileSheet = () => {
+    container.querySelector('.pos-order-pane')?.classList.toggle('is-sheet-open', isMobileSheetOpen);
+    const bd = container.querySelector('#pos-sheet-backdrop');
+    if (bd) bd.hidden = !isMobileSheetOpen;
+  };
+
   const paint = () => {
     const filteredMenu = filterMenuItems(menuItems, activeCategory, searchQuery);
 
@@ -148,6 +155,7 @@ export async function renderPosView({ container, tableId, onBackToSalon, onSwitc
       filteredMenu,
       searchQuery,
     });
+    syncMobileSheet();
   };
 
   paint();
@@ -183,8 +191,9 @@ export async function renderPosView({ container, tableId, onBackToSalon, onSwitc
       container.querySelector('#pos-search-clear')?.classList.add('is-hidden');
       return;
     }
-    if (e.target.closest('#pos-mobile-fab')) {
-      container.querySelector('.pos-order-pane')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (e.target.closest('#pos-mobile-fab') || e.target.closest('#pos-sheet-close') || e.target.closest('#pos-sheet-backdrop')) {
+      isMobileSheetOpen = Boolean(e.target.closest('#pos-mobile-fab'));
+      syncMobileSheet();
       return;
     }
 

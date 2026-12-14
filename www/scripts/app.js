@@ -13,6 +13,29 @@ let currentView = 'salon';
 let activeTableId = 'mesa-1';
 let tickerHandle = null;
 
+function getThemeIconSvg(theme) {
+  if (theme === 'dark') {
+    return `
+      <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="4"></circle>
+        <line x1="12" y1="2" x2="12" y2="4"></line>
+        <line x1="12" y1="20" x2="12" y2="22"></line>
+        <line x1="4.93" y1="4.93" x2="6.34" y2="6.34"></line>
+        <line x1="17.66" y1="17.66" x2="19.07" y2="19.07"></line>
+        <line x1="2" y1="12" x2="4" y2="12"></line>
+        <line x1="20" y1="12" x2="22" y2="12"></line>
+        <line x1="6.34" y1="17.66" x2="4.93" y2="19.07"></line>
+        <line x1="19.07" y1="4.93" x2="17.66" y2="6.34"></line>
+      </svg>
+    `;
+  }
+  return `
+    <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+    </svg>
+  `;
+}
+
 function applyTheme(theme) {
   const root = document.documentElement;
   if (theme === 'dark') {
@@ -21,7 +44,7 @@ function applyTheme(theme) {
     root.removeAttribute('data-theme');
   }
   const btn = document.getElementById('btn-theme-toggle');
-  if (btn) btn.textContent = theme === 'dark' ? '☀️' : '🌙';
+  if (btn) btn.innerHTML = getThemeIconSvg(theme);
 }
 
 function updatePrinterPill(settings) {
@@ -44,15 +67,20 @@ function updatePrinterPill(settings) {
 
 async function refreshLowStockBadge() {
   const badge = document.getElementById('drawer-low-stock-badge');
-  if (!badge) return;
+  const dot = document.getElementById('bottom-low-stock-dot');
+  if (!badge && !dot) return;
   try {
     const { getIngredients, getLowStockIngredients } = await import('./services/inventory-service.js');
     const ingredients = await getIngredients();
     const lowCount = getLowStockIngredients(ingredients).length;
-    badge.hidden = lowCount <= 0;
-    badge.textContent = String(lowCount);
+    if (badge) {
+      badge.hidden = lowCount <= 0;
+      badge.textContent = String(lowCount);
+    }
+    if (dot) dot.hidden = lowCount <= 0;
   } catch {
-    badge.hidden = true;
+    if (badge) badge.hidden = true;
+    if (dot) dot.hidden = true;
   }
 }
 
@@ -69,7 +97,7 @@ async function navigateTo(view, tableId = null) {
   currentView = view;
   if (tableId) activeTableId = tableId;
 
-  document.querySelectorAll('.nav-tab-btn, .nav-drawer-item').forEach((btn) => {
+  document.querySelectorAll('.nav-tab-btn, .nav-drawer-item, .bottom-nav-btn').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.view === view);
   });
   setDrawerOpen(false);
@@ -135,6 +163,17 @@ async function bootstrap() {
     document.getElementById('nav-drawer')?.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-view]');
       if (btn) navigateTo(btn.dataset.view);
+    });
+
+    document.getElementById('mobile-bottom-nav')?.addEventListener('click', (e) => {
+      const menuBtn = e.target.closest('#btn-bottom-menu');
+      if (menuBtn) {
+        refreshLowStockBadge();
+        setDrawerOpen(true);
+        return;
+      }
+      const viewBtn = e.target.closest('[data-view]');
+      if (viewBtn) navigateTo(viewBtn.dataset.view);
     });
 
     document.getElementById('printer-status-pill')?.addEventListener('click', () => {
