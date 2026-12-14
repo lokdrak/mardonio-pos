@@ -10,11 +10,14 @@
   <link rel="stylesheet" href="./styles/salon.css">
   <link rel="stylesheet" href="./styles/pos-layout.css">
   <link rel="stylesheet" href="./styles/modals.css">
+  <link rel="stylesheet" href="./styles/controls-ui.css">
+  <link rel="stylesheet" href="./styles/erp-modules.css">
 </head>
 <body>
   <div class="pos-app-shell">
     <header class="pos-topbar">
       <div class="topbar-brand">
+        <button type="button" id="btn-drawer-toggle" class="icon-btn drawer-toggle-btn" aria-label="Abrir menú principal" title="Menú">☰</button>
         <img class="topbar-logo" src="./assets/logo-mardonio-oficial.webp" alt="Mardonio Café">
         <div class="topbar-title-wrap">
           <span class="topbar-title">Mardonio POS</span>
@@ -22,11 +25,9 @@
         </div>
       </div>
 
-      <nav id="topbar-nav" class="topbar-nav" aria-label="Navegación principal">
-        <button type="button" class="nav-tab-btn active" data-view="salon">Salón</button>
-        <button type="button" class="nav-tab-btn" data-view="pos">Pedido</button>
-        <button type="button" class="nav-tab-btn" data-view="resumen">Resumen</button>
-        <button type="button" class="nav-tab-btn" data-view="ajustes">Ajustes</button>
+      <nav id="topbar-nav" class="topbar-nav" aria-label="Accesos rápidos POS">
+        <button type="button" class="nav-tab-btn active" data-view="salon">🍽 Salón</button>
+        <button type="button" class="nav-tab-btn" data-view="pos">🧾 Pedido</button>
       </nav>
 
       <div class="topbar-tools">
@@ -47,6 +48,45 @@
       <section id="view-container" class="view-section"></section>
     </main>
   </div>
+
+  <div id="nav-drawer-backdrop" class="nav-drawer-backdrop" hidden></div>
+  <aside id="nav-drawer" class="nav-drawer" aria-hidden="true" aria-label="Menú lateral">
+    <div class="nav-drawer-header">
+      <div class="topbar-brand">
+        <img class="topbar-logo" src="./assets/logo-mardonio-oficial.webp" alt="Mardonio Café">
+        <div class="topbar-title-wrap">
+          <span class="topbar-title">Mardonio POS</span>
+          <span class="topbar-sub">Operación y Gestión</span>
+        </div>
+      </div>
+      <button type="button" id="btn-drawer-close" class="modal-close-btn" aria-label="Cerrar menú">&times;</button>
+    </div>
+
+    <div class="nav-drawer-body">
+      <div class="nav-drawer-group">Operación POS</div>
+      <button type="button" class="nav-drawer-item active" data-view="salon">
+        <span>🍽 Salón</span>
+      </button>
+      <button type="button" class="nav-drawer-item" data-view="pos">
+        <span>🧾 Pedido actual</span>
+      </button>
+      <button type="button" class="nav-drawer-item" data-view="resumen">
+        <span>📋 Resumen y Cortes</span>
+      </button>
+
+      <div class="nav-drawer-group">Gestión / Administración</div>
+      <button type="button" class="nav-drawer-item" data-view="inventario">
+        <span>📦 Inventario y Recetas</span>
+        <span id="drawer-low-stock-badge" class="drawer-badge" hidden>0</span>
+      </button>
+      <button type="button" class="nav-drawer-item" data-view="finanzas">
+        <span>📊 Finanzas y Caja</span>
+      </button>
+      <button type="button" class="nav-drawer-item" data-view="ajustes">
+        <span>⚙ Ajustes y Respaldo</span>
+      </button>
+    </div>
+  </aside>
 
   <script type="module" src="./scripts/app.js"></script>
 </body>

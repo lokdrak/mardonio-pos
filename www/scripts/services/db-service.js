@@ -4,7 +4,7 @@
 import { DEFAULT_SETTINGS, MENU_ITEMS } from '../data/menu-seed.js';
 
 const DB_NAME = 'mardonio_pos_db';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 let dbPromise = null;
 
@@ -28,6 +28,21 @@ export function initDB() {
       }
       if (!db.objectStoreNames.contains('cash_shifts')) {
         db.createObjectStore('cash_shifts', { keyPath: 'id', autoIncrement: true });
+      }
+      if (!db.objectStoreNames.contains('ingredients')) {
+        db.createObjectStore('ingredients', { keyPath: 'id' });
+      }
+      if (!db.objectStoreNames.contains('recipes')) {
+        db.createObjectStore('recipes', { keyPath: 'productId' });
+      }
+      if (!db.objectStoreNames.contains('inventory_movements')) {
+        db.createObjectStore('inventory_movements', { keyPath: 'id', autoIncrement: true });
+      }
+      if (!db.objectStoreNames.contains('expenses')) {
+        db.createObjectStore('expenses', { keyPath: 'id', autoIncrement: true });
+      }
+      if (!db.objectStoreNames.contains('cash_sessions')) {
+        db.createObjectStore('cash_sessions', { keyPath: 'id', autoIncrement: true });
       }
     };
     req.onsuccess = () => resolve(req.result);
@@ -225,9 +240,11 @@ export function toLocalDateKey(dateInput = new Date()) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-export async function recordCompletedOrder({ table, isTakeaway = false }) {
-  const items = Array.isArray(table?.items) ? table.items : [];
-  const total = items.reduce((s, it) => s + (Number(it.price) || 0) * (Number(it.qty) || 1), 0);
+export async function recordCompletedOrder({ table, isTakeaway = false, payment = null }) {
+  const items = Array.isArray(table?.items) ? table.items.map((it) => ({ ...it })) : [];
+  const subtotal = items.reduce((s, it) => s + (Number(it.price) || 0) * (Number(it.qty) || 1), 0);
+  const descuento = Math.max(0, Number(payment?.descuento) || 0);
+  const total = payment?.total != null ? Math.max(0, Number(payment.total)) : Math.max(0, subtotal - descuento);
   const itemCount = items.reduce((n, it) => n + (Number(it.qty) || 1), 0);
   const customerName = String(table?.customerName || '').trim();
   const baseLabel = table?.label || (isTakeaway ? 'Para Llevar' : 'Mesa');
@@ -242,12 +259,34 @@ export async function recordCompletedOrder({ table, isTakeaway = false }) {
     isTable: !isTakeaway,
     items,
     itemCount,
+    subtotal,
+    descuento,
     total,
+    metodo_pago: payment?.metodo_pago || 'Sin especificar',
+    pago_detalle: payment?.pago_detalle || null,
+    cogs: 0,
     tipo: 'finalizado',
     activo: true,
   };
   const id = await addRecord('sales', record);
-  return { ...record, id };
+  const savedRecord = { ...record, id };
+
+  let cogs = 0;
+  let lowStockAlerts = [];
+  try {
+    const { consumeInventoryForSale } = await import('./inventory-service.js');
+    const invResult = await consumeInventoryForSale(savedRecord);
+    cogs = Number(invResult?.cogs) || 0;
+    lowStockAlerts = Array.isArray(invResult?.lowStockAlerts) ? invResult.lowStockAlerts : [];
+    if (cogs > 0) {
+      savedRecord.cogs = cogs;
+      await putRecord('sales', savedRecord);
+    }
+  } catch (err) {
+    console.error('Error descontando inventario en venta:', err);
+  }
+
+  return { ...savedRecord, cogs, lowStockAlerts };
 }
 
 export async function getTodayDailyStats() {

@@ -11,7 +11,6 @@ import {
   getSettings,
   getTakeawayQueue,
   putRecord,
-  recordCompletedOrder,
   removeTakeawayOrder,
   saveTakeawayOrder,
 } from '../services/db-service.js';
@@ -19,6 +18,7 @@ import { clearAlertCooldown } from '../services/alarm-service.js';
 import { buildCustomerReceipt, buildKitchenTicket, buildVoidKitchenTicket } from '../services/escpos-builder.js';
 import { printEscPosPayload } from '../services/printer-service.js';
 import { formatElapsed, showConfirmModal, showToast } from '../utils/ui-utils.js';
+import { openCheckoutModal } from './checkout-modal.js';
 import { openCustomAddonModal } from './custom-addon-modal.js';
 import { openCustomizeModal } from './customize-modal.js';
 import { openQuickStockModal } from './menu-editor-modal.js';
@@ -218,7 +218,7 @@ export async function renderPosView({ container, tableId, onBackToSalon, onSwitc
 
     if (e.target.closest('#pos-btn-split-check')) {
       await runSplitCheckFlow({
-        table, isTakeaway, printPrecheckTicket, recordCompletedOrder,
+        table, isTakeaway, printPrecheckTicket,
         closeCurrentOrder, saveTable, showToast, onBackToSalon, paint,
       });
       return;
@@ -478,20 +478,12 @@ export async function renderPosView({ container, tableId, onBackToSalon, onSwitc
 
     if (e.target.closest('#pos-btn-finalize')) {
       if (table.items.length === 0) return;
-      const pendingCount = table.items.filter((it) => !it.sentToKitchen).length;
-      const msg = pendingCount > 0
-        ? `Hay ${pendingCount} ítem(s) sin enviar a cocina. ¿Confirmar que el pedido terminó para liberar la mesa y sumarlo al conteo diario?`
-        : '¿Confirmar que el pedido terminó para liberar la mesa y sumarlo al conteo diario?';
-      const ok = await showConfirmModal({
-        title: `Finalizar ${table.label}`,
-        message: msg,
-        confirmText: 'Sí, liberar mesa',
-      });
-      if (!ok) return;
+      const pendingKitchenCount = table.items.filter((it) => !it.sentToKitchen).length;
+      const sale = await openCheckoutModal({ table, isTakeaway, pendingKitchenCount });
+      if (!sale) return;
 
-      await recordCompletedOrder({ table, isTakeaway });
       await closeCurrentOrder();
-      showToast(`${table.label} liberada · registrada en el conteo diario`);
+      showToast(`${table.label} cobrada (${sale.metodo_pago}) · registrada en inventario y finanzas`);
       onBackToSalon();
     }
   };

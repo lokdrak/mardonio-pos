@@ -42,13 +42,37 @@ function updatePrinterPill(settings) {
   text.textContent = isNative ? '2 LAN' : 'Web · LAN';
 }
 
+async function refreshLowStockBadge() {
+  const badge = document.getElementById('drawer-low-stock-badge');
+  if (!badge) return;
+  try {
+    const { getIngredients, getLowStockIngredients } = await import('./services/inventory-service.js');
+    const ingredients = await getIngredients();
+    const lowCount = getLowStockIngredients(ingredients).length;
+    badge.hidden = lowCount <= 0;
+    badge.textContent = String(lowCount);
+  } catch {
+    badge.hidden = true;
+  }
+}
+
+function setDrawerOpen(open) {
+  const drawer = document.getElementById('nav-drawer');
+  const backdrop = document.getElementById('nav-drawer-backdrop');
+  if (!drawer || !backdrop) return;
+  drawer.classList.toggle('open', open);
+  drawer.setAttribute('aria-hidden', open ? 'false' : 'true');
+  backdrop.hidden = !open;
+}
+
 async function navigateTo(view, tableId = null) {
   currentView = view;
   if (tableId) activeTableId = tableId;
 
-  document.querySelectorAll('.nav-tab-btn').forEach((btn) => {
+  document.querySelectorAll('.nav-tab-btn, .nav-drawer-item').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.view === view);
   });
+  setDrawerOpen(false);
 
   const container = document.getElementById('view-container');
   if (!container) return;
@@ -72,6 +96,12 @@ async function navigateTo(view, tableId = null) {
     });
   } else if (view === 'resumen') {
     await renderDailySummaryView({ container });
+  } else if (view === 'inventario') {
+    const { renderInventoryView } = await import('./modules/inventory-view.js');
+    await renderInventoryView({ container });
+  } else if (view === 'finanzas') {
+    const { renderFinanceView } = await import('./modules/finance-view.js');
+    await renderFinanceView({ container });
   } else if (view === 'ajustes') {
     await renderSettingsView({
       container,
@@ -81,6 +111,7 @@ async function navigateTo(view, tableId = null) {
       },
     });
   }
+  refreshLowStockBadge();
 }
 
 async function bootstrap() {
@@ -92,6 +123,17 @@ async function bootstrap() {
 
     document.getElementById('topbar-nav')?.addEventListener('click', (e) => {
       const btn = e.target.closest('.nav-tab-btn');
+      if (btn) navigateTo(btn.dataset.view);
+    });
+
+    document.getElementById('btn-drawer-toggle')?.addEventListener('click', () => {
+      refreshLowStockBadge();
+      setDrawerOpen(true);
+    });
+    document.getElementById('btn-drawer-close')?.addEventListener('click', () => setDrawerOpen(false));
+    document.getElementById('nav-drawer-backdrop')?.addEventListener('click', () => setDrawerOpen(false));
+    document.getElementById('nav-drawer')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-view]');
       if (btn) navigateTo(btn.dataset.view);
     });
 

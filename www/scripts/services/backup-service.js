@@ -3,7 +3,9 @@
  */
 import { clearStore, getAll, putRecord, toLocalDateKey } from './db-service.js';
 
-const BACKUP_STORES = ['settings', 'menu_items', 'tables', 'sales', 'cash_shifts'];
+const CORE_STORES = ['settings', 'menu_items', 'tables', 'sales', 'cash_shifts'];
+const ERP_STORES = ['ingredients', 'recipes', 'inventory_movements', 'expenses', 'cash_sessions'];
+const BACKUP_STORES = [...CORE_STORES, ...ERP_STORES];
 
 function triggerDownload(filename, content, mimeType) {
   const blob = new Blob([content], { type: mimeType });
@@ -23,19 +25,26 @@ function escapeCsvCell(value) {
 }
 
 export async function exportFullBackupJson() {
-  const [settings, menu_items, tables, sales, cash_shifts] = await Promise.all(
-    BACKUP_STORES.map((store) => getAll(store)),
-  );
+  const results = await Promise.all(BACKUP_STORES.map((store) => getAll(store)));
+  const data = {};
+  BACKUP_STORES.forEach((store, i) => {
+    data[store] = results[i];
+  });
   const payload = {
     app: 'mardonio-pos',
-    version: 1,
+    version: 2,
     exportedAt: new Date().toISOString(),
-    data: { settings, menu_items, tables, sales, cash_shifts },
+    data,
   };
   const dateKey = toLocalDateKey(new Date()) || 'backup';
   const filename = `mardonio-pos-backup-${dateKey}.json`;
   triggerDownload(filename, JSON.stringify(payload, null, 2), 'application/json;charset=utf-8');
-  return { filename, salesCount: sales.length, menuCount: menu_items.length, cutsCount: cash_shifts.length };
+  return {
+    filename,
+    salesCount: data.sales.length,
+    menuCount: data.menu_items.length,
+    cutsCount: data.cash_shifts.length,
+  };
 }
 
 export async function parseAndRestoreBackupJson(text) {
@@ -48,14 +57,16 @@ export async function parseAndRestoreBackupJson(text) {
   if (!parsed || parsed.app !== 'mardonio-pos' || typeof parsed.data !== 'object' || !parsed.data) {
     throw new Error('El archivo no corresponde a un respaldo de Mardonio POS.');
   }
-  for (const store of BACKUP_STORES) {
+  for (const store of CORE_STORES) {
     if (!Array.isArray(parsed.data[store])) {
       throw new Error(`Falta la sección "${store}" en el archivo de respaldo.`);
     }
   }
   for (const store of BACKUP_STORES) {
+    const records = parsed.data[store];
+    if (!Array.isArray(records)) continue;
     await clearStore(store);
-    for (const record of parsed.data[store]) {
+    for (const record of records) {
       await putRecord(store, record);
     }
   }
@@ -97,4 +108,38 @@ export function exportOrdersCsv({ orders = [], periodLabel = 'resumen' } = {}) {
   const filename = `mardonio-ventas-${safePeriod}-${dateKey}.csv`;
   triggerDownload(filename, `\uFEFF${rows.join('\n')}`, 'text/csv;charset=utf-8');
   return { filename, count: orders.length };
+}
+
+export function exportFinanceCsv({ summary, expenses = [], periodLabel = 'resumen' } = {}) {
+  const rows = [
+    ['Seccion', 'Concepto', 'Categoria_o_Metodo', 'Fecha', 'Monto_PEN'].join(','),
+    [escapeCsvCell('Resumen'), escapeCsvCell('Ventas Totales'), escapeCsvCell('Ingresos'), escapeCsvCell(periodLabel), escapeCsvCell((summary?.totalSales || 0).toFixed(2))].join(','),
+    [escapeCsvCell('Resumen'), escapeCsvCell('Tarjeta (Culqi)'), escapeCsvCell('Metodo Pago'), escapeCsvCell(periodLabel), escapeCsvCell((summary?.byMethod?.Tarjeta || 0).toFixed(2))].join(','),
+    [escapeCsvCell('Resumen'), escapeCsvCell('Efectivo'), escapeCsvCell('Metodo Pago'), escapeCsvCell(periodLabel), escapeCsvCell((summary?.byMethod?.Efectivo || 0).toFixed(2))].join(','),
+    [escapeCsvCell('Resumen'), escapeCsvCell('Yape'), escapeCsvCell('Metodo Pago'), escapeCsvCell(periodLabel), escapeCsvCell((summary?.byMethod?.Yape || 0).toFixed(2))].join(','),
+    [escapeCsvCell('Resumen'), escapeCsvCell('Plin'), escapeCsvCell('Metodo Pago'), escapeCsvCell(periodLabel), escapeCsvCell((summary?.byMethod?.Plin || 0).toFixed(2))].join(','),
+    [escapeCsvCell('Resumen'), escapeCsvCell('Costo Insumos (COGS)'), escapeCsvCell('Recetas'), escapeCsvCell(periodLabel), escapeCsvCell((summary?.totalCogs || 0).toFixed(2))].join(','),
+    [escapeCsvCell('Resumen'), escapeCsvCell('Gastos Operativos'), escapeCsvCell('Egresos'), escapeCsvCell(periodLabel), escapeCsvCell((summary?.operatingExpenses || 0).toFixed(2))].join(','),
+    [escapeCsvCell('Resumen'), escapeCsvCell('Utilidad Neta'), escapeCsvCell('Resultado'), escapeCsvCell(periodLabel), escapeCsvCell((summary?.netProfit || 0).toFixed(2))].join(','),
+  ];
+
+  for (const exp of expenses) {
+    const dt = exp.fecha ? new Date(exp.fecha) : null;
+    const fechaStr = dt && !Number.isNaN(dt.getTime())
+      ? dt.toLocaleString('es-PE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+      : '';
+    rows.push([
+      escapeCsvCell('Gasto'),
+      escapeCsvCell(exp.description || ''),
+      escapeCsvCell(`${exp.category || ''} (${exp.paymentMethod || ''})`),
+      escapeCsvCell(fechaStr),
+      escapeCsvCell((Number(exp.amount) || 0).toFixed(2)),
+    ].join(','));
+  }
+
+  const safePeriod = String(periodLabel || 'finanzas').toLowerCase().replace(/[^a-z0-9_-]+/g, '-');
+  const dateKey = toLocalDateKey(new Date()) || 'hoy';
+  const filename = `mardonio-finanzas-${safePeriod}-${dateKey}.csv`;
+  triggerDownload(filename, `\uFEFF${rows.join('\n')}`, 'text/csv;charset=utf-8');
+  return { filename, count: expenses.length };
 }

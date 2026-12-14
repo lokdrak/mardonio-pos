@@ -9,11 +9,11 @@ import {
   getTakeawayQueue,
   getTodayDailyStats,
   putRecord,
-  recordCompletedOrder,
   saveTakeawayOrder,
 } from '../services/db-service.js';
 import { clearAlertCooldown, playTapFeedback, triggerAlertWithCooldown } from '../services/alarm-service.js';
 import { escapeHtml, formatElapsed, formatMoney, showConfirmModal, showToast } from '../utils/ui-utils.js';
+import { openCheckoutModal } from './checkout-modal.js';
 import { openTakeawayQueueModal } from './takeaway-queue-modal.js';
 
 let isTicking = false;
@@ -216,15 +216,11 @@ export async function renderTablesView({ container, onOpenTablePos, onOpenTakeaw
       const tId = quickFinalizeBtn.dataset.quickFinalize;
       const target = tables.find((t) => t.id === tId);
       if (!target) return;
-      const ok = await showConfirmModal({
-        title: `Finalizar ${target.label}`,
-        message: '¿Confirmar que el pedido terminó para liberar la mesa y sumarlo al conteo diario?',
-        confirmText: 'Sí, liberar mesa',
-      });
-      if (!ok) return;
-      await recordCompletedOrder({ table: target, isTakeaway: false });
+      const pendingKitchenCount = (target.items || []).filter((it) => !it.sentToKitchen).length;
+      const sale = await openCheckoutModal({ table: target, isTakeaway: false, pendingKitchenCount });
+      if (!sale) return;
       await resetTableToFree(target.id);
-      showToast(`${target.label} liberada · registrada en el conteo diario`);
+      showToast(`${target.label} cobrada (${sale.metodo_pago}) · registrada en inventario y finanzas`);
       await renderTablesView({ container, onOpenTablePos, onOpenTakeaway });
       return;
     }

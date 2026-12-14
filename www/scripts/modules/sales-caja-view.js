@@ -1,7 +1,7 @@
 /**
  * Vista Resumen: Conteo por jornada/día, productos salidos, cortes e historial multi-fecha.
  */
-import { MENU_CATEGORIES, STORE_INFO } from '../data/menu-seed.js';
+import { STORE_INFO } from '../data/menu-seed.js';
 import { exportOrdersCsv } from '../services/backup-service.js';
 import {
   createJornadaCut,
@@ -11,6 +11,7 @@ import {
   toLocalDateKey,
 } from '../services/db-service.js';
 import { buildJornadaCutTicket } from '../services/escpos-builder.js';
+import { revertInventoryForSale } from '../services/inventory-service.js';
 import { printEscPosPayload } from '../services/printer-service.js';
 import { escapeHtml, formatMoney, showConfirmModal, showToast } from '../utils/ui-utils.js';
 
@@ -216,6 +217,7 @@ export async function renderDailySummaryView({ container }) {
               <div class="sale-row">
                 <div style="min-width:0; flex:1;">
                   <strong>${escapeHtml(o.tableLabel || 'Mesa')}</strong>
+                  ${o.metodo_pago && o.metodo_pago !== 'Sin especificar' ? `<span class="erp-tag" style="margin-left:6px;">${escapeHtml(o.metodo_pago)}</span>` : ''}
                   <div style="font-size:0.76rem; color:var(--muted);">
                     ${escapeHtml(formatDateTimeShort(o.fecha))} · ${count} ítems${itemsSummary ? ` · ${escapeHtml(itemsSummary)}` : ''}
                   </div>
@@ -316,7 +318,12 @@ export async function renderDailySummaryView({ container }) {
 
       order.activo = false;
       await putRecord('sales', order);
-      showToast('Registro quitado del historial');
+      const rev = await revertInventoryForSale(order);
+      showToast(
+        rev.revertedCount > 0
+          ? `Registro quitado y stock devuelto (${rev.revertedCount} insumo(s))`
+          : 'Registro quitado del historial',
+      );
       await renderDailySummaryView({ container });
     }
   };

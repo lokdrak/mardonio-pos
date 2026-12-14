@@ -23,9 +23,10 @@ export const DEFAULT_SETTINGS = {
   soundEnabled: true,
   autoCut: true,
   theme: 'light',
-  catalogVersion: 6,
+  catalogVersion: 7,
   salonVersion: 2,
   kitchenTicketSeq: 0,
+  culqiFeePct: 0,
 };
 
 export const OPTION_PRESETS = {
@@ -296,6 +297,14 @@ export const MENU_ITEMS = [
     category: 'jugos',
     name: 'Jugo de Fresa (16 oz)',
     price: 15.0,
+    available: true,
+    optionGroup: 'jugos',
+  },
+  {
+    id: 'jugo-fresa-leche',
+    category: 'jugos',
+    name: 'Jugo de Fresa con Leche (16 oz)',
+    price: 20.0,
     available: true,
     optionGroup: 'jugos',
   },

@@ -2,6 +2,7 @@
  * Modal táctil para dividir la cuenta de una mesa por ítems/unidades.
  */
 import { escapeHtml, formatMoney } from '../utils/ui-utils.js';
+import { openCheckoutModal } from './checkout-modal.js';
 
 export function openSplitCheckModal({ table }) {
   return new Promise((resolve) => {
@@ -147,7 +148,6 @@ export async function runSplitCheckFlow({
   table,
   isTakeaway,
   printPrecheckTicket,
-  recordCompletedOrder,
   closeCurrentOrder,
   saveTable,
   showToast,
@@ -162,19 +162,20 @@ export async function runSplitCheckFlow({
     return;
   }
   if (res.action === 'settle') {
-    await recordCompletedOrder({
+    const sale = await openCheckoutModal({
       table: { ...table, label: `${table.label} (Parcial)`, items: res.selectedItems },
       isTakeaway,
     });
+    if (!sale) return;
     if (res.remainingItems.length === 0) {
       await closeCurrentOrder();
-      showToast(`${table.label} finalizada · registrada en el conteo diario`);
+      showToast(`${table.label} finalizada (${sale.metodo_pago})`);
       onBackToSalon();
       return;
     }
     table.items = res.remainingItems;
     await saveTable();
-    showToast('Subcuenta registrada en el conteo diario');
+    showToast(`Subcuenta cobrada (${sale.metodo_pago})`);
     paint();
   }
 }

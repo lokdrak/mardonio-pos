@@ -207,7 +207,7 @@
 /* Cobro */
 .pay-methods-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
   gap: 6px;
 }
 
@@ -215,6 +215,7 @@
   border: 1px solid var(--border-gold);
   background: var(--bg-card-alt);
   color: var(--cream);
+  min-height: 44px;
   padding: 10px 6px;
   border-radius: 10px;
   font-size: 0.82rem;
@@ -325,7 +326,11 @@
 }
 
 @media (max-width: 520px) {
+  .modal-card {
+    padding: 14px;
+    border-radius: 14px;
+  }
   .pay-methods-grid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
   }
 }
