@@ -370,7 +370,6 @@ export function buildTestTicket({
   printerPort,
   paperWidth = 80,
   autoCut = true,
-  mode = 'rawbt',
 }) {
   const cols = getCols(paperWidth);
   const dash = '-'.repeat(cols);
@@ -379,14 +378,12 @@ export function buildTestTicket({
   enc.align('center').bold(true).size('double');
   enc.line('MARDONIO POS');
   enc.size('normal').bold(false);
-  enc.line(mode === 'lan' ? 'Prueba de Impresion LAN' : 'Prueba RawBT (ESC/POS)');
+  enc.line('Prueba de Impresion LAN');
   enc.line(dash);
   enc.align('left');
-  enc.line(padLine('Modo:', mode === 'lan' ? 'LAN TCP:9100' : 'RawBT Base64', cols));
-  if (mode === 'lan') {
-    enc.line(padLine('IP:', printerHost, cols));
-    enc.line(padLine('Puerto:', String(printerPort), cols));
-  }
+  enc.line(padLine('Modo:', 'LAN TCP:9100', cols));
+  enc.line(padLine('IP:', printerHost, cols));
+  enc.line(padLine('Puerto:', String(printerPort), cols));
   enc.line(padLine('Modelo:', 'Rongta RP326 80mm', cols));
   enc.line(padLine('Papel:', `${paperWidth} mm (${cols} cols)`, cols));
   enc.line(padLine('Fecha:', formatDateTime(Date.now()), cols));

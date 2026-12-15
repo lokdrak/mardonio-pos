@@ -432,7 +432,10 @@ export async function renderPosView({ container, tableId, onBackToSalon, onSwitc
         items: pending, paperWidth: settings.kitchenPaperWidth, isAddition, autoCut: settings.autoCut,
       });
 
-      await printEscPosPayload(payload, { target: 'kitchen', previewTitle: `Comanda ${formatComandaNumber(comandaNumber)} · ${table.label}` });
+      const printRes = await printEscPosPayload(payload, { target: 'kitchen', previewTitle: `Comanda ${formatComandaNumber(comandaNumber)} · ${table.label}` });
+      if (!printRes.printed && !printRes.simulated) {
+        return;
+      }
       pending.forEach((it) => { it.sentToKitchen = true; });
       table.comandaNumber = comandaNumber;
       table.status = 'esperando_pedido';

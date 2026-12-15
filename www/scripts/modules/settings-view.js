@@ -64,13 +64,6 @@ export async function renderSettingsView({ container, onThemeChange, onSettingsU
       <div class="card-box">
         <h3>Salón, Cronómetros e Impresión</h3>
         <div class="form-row">
-          <label for="cfg-printer-mode">Modo de impresión térmica</label>
-          <select id="cfg-printer-mode" class="form-input">
-            <option value="rawbt" ${(settings.printerMode || 'rawbt') === 'rawbt' ? 'selected' : ''}>RawBT (Recomendado · Tablet/APK)</option>
-            <option value="lan" ${settings.printerMode === 'lan' ? 'selected' : ''}>LAN TCP:9100 (Solo APK)</option>
-          </select>
-        </div>
-        <div class="form-row">
           <label for="cfg-tables">Cantidad de mesas en salón (por defecto 10)</label>
           <input id="cfg-tables" type="number" min="1" max="20" class="form-input" value="${Number(settings.tableCount) || 10}">
         </div>
@@ -158,7 +151,7 @@ export async function renderSettingsView({ container, onThemeChange, onSettingsU
 
   const collectSettingsFromForm = () => ({
     ...settings,
-    printerMode: container.querySelector('#cfg-printer-mode').value || 'rawbt',
+    printerMode: 'lan',
     kitchenPrinterHost: container.querySelector('#cfg-k-host').value.trim() || '192.168.1.200',
     kitchenPrinterPort: Number(container.querySelector('#cfg-k-port').value) || 9100,
     kitchenPaperWidth: Number(container.querySelector('#cfg-k-paper').value) || 80,
