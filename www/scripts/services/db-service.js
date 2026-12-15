@@ -214,6 +214,9 @@ export async function seedIfNeeded() {
       } else if (prevVersion < 6 && (item.id === 'taper-para-llevar' || item.id === 'vaso-para-llevar')) {
         const existing = existingMap.get(item.id);
         await putRecord('menu_items', { ...existing, price: 2.0 });
+      } else if (prevVersion < 8 && item.id === 'frozen-maracuya-1l') {
+        const existing = existingMap.get(item.id);
+        await putRecord('menu_items', { ...existing, price: 19.0 });
       }
     }
     savedSettings.catalogVersion = DEFAULT_SETTINGS.catalogVersion;
