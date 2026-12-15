@@ -1,0 +1,167 @@
+/* Generador e impresión de tarjetas QR para mesas y servilleteros */
+.qr-gen-modal-card {
+  max-width: 540px;
+}
+
+.qr-gen-controls-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.qr-preview-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.82rem;
+  color: var(--cream);
+}
+
+.qr-preview-stage {
+  background: var(--bg-card-alt);
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  padding: 14px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  overflow: auto;
+  max-height: 44dvh;
+}
+
+.table-qr-card {
+  background: #ffffff;
+  color: #16422c;
+  border-radius: 10px;
+  padding: 3.5mm;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  text-align: center;
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.table-qr-card.has-cut-border {
+  border: 1px dashed #93a199;
+}
+
+.table-qr-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.table-qr-logo {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid #b58d4d;
+  flex-shrink: 0;
+}
+
+.table-qr-brand {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  line-height: 1.05;
+}
+
+.table-qr-brand strong {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 13px;
+  color: #16422c;
+}
+
+.table-qr-brand span {
+  font-size: 7px;
+  letter-spacing: 1px;
+  color: #6c7770;
+  font-weight: 700;
+}
+
+.table-qr-pill {
+  background: #16422c;
+  color: #faf6f0;
+  font-size: 12px;
+  font-weight: 800;
+  padding: 2px 12px;
+  border-radius: 999px;
+  letter-spacing: 0.6px;
+}
+
+.table-qr-svg {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #ffffff;
+}
+
+.table-qr-svg svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.table-qr-steps {
+  margin: 0;
+  font-size: 8.5px;
+  line-height: 1.25;
+  font-weight: 600;
+  color: #2b3a32;
+}
+
+.table-qr-card.is-compact .table-qr-logo {
+  width: 20px;
+  height: 20px;
+}
+
+.table-qr-card.is-compact .table-qr-brand strong {
+  font-size: 11px;
+}
+
+.table-qr-card.is-compact .table-qr-pill {
+  font-size: 10px;
+  padding: 2px 9px;
+}
+
+.table-qr-card.is-compact .table-qr-steps {
+  font-size: 7.5px;
+}
+
+#qr-print-sheet-root {
+  display: none;
+}
+
+@media (max-width: 520px) {
+  .qr-gen-controls-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 10mm;
+  }
+  body {
+    background: #ffffff !important;
+  }
+  .pos-app-shell,
+  .modal-backdrop,
+  .toast-stack {
+    display: none !important;
+  }
+  #qr-print-sheet-root {
+    display: flex !important;
+    flex-wrap: wrap;
+    gap: 6mm;
+    align-items: flex-start;
+    justify-content: flex-start;
+  }
+}

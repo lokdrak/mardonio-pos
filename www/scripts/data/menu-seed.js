@@ -27,6 +27,7 @@ export const DEFAULT_SETTINGS = {
   salonVersion: 2,
   kitchenTicketSeq: 0,
   culqiFeePct: 0,
+  cartaBaseUrl: 'https://lokdrak.github.io/mardonio-cafe/',
 };
 
 export const OPTION_PRESETS = {

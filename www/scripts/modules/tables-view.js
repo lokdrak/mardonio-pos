@@ -14,6 +14,7 @@ import {
 import { clearAlertCooldown, playTapFeedback, triggerAlertWithCooldown } from '../services/alarm-service.js';
 import { escapeHtml, formatElapsed, formatMoney, showConfirmModal, showToast } from '../utils/ui-utils.js';
 import { openCheckoutModal } from './checkout-modal.js';
+import { openQrScannerFlow } from './qr-scanner-modal.js';
 import { openTakeawayQueueModal } from './takeaway-queue-modal.js';
 
 let isTicking = false;
@@ -146,6 +147,9 @@ export async function renderTablesView({ container, onOpenTablePos, onOpenTakeaw
           <span class="daily-stat-pill">Mesas atendidas hoy: <strong>${dailyStats.totalTables}</strong></span>
           <span class="daily-stat-pill">Pedidos del día: <strong>${dailyStats.totalOrders}</strong></span>
         </div>
+        <button type="button" id="btn-scan-qr-salon" class="btn-secondary">
+          Escanear QR
+        </button>
         <button type="button" id="btn-open-takeaway" class="btn-brass">
           Para Llevar / Barra${takeawayQueue.length > 0 ? ` (${takeawayQueue.length})` : ''}
         </button>
@@ -153,6 +157,12 @@ export async function renderTablesView({ container, onOpenTablePos, onOpenTakeaw
     </div>
     <div class="tables-grid">${cardsHtml}</div>
   `;
+
+  container.querySelector('#btn-scan-qr-salon')?.addEventListener('click', async () => {
+    await openQrScannerFlow({
+      onLoaded: (tableId) => onOpenTablePos(tableId),
+    });
+  });
 
   container.querySelector('#btn-open-takeaway')?.addEventListener('click', async () => {
     if (takeawayQueue.length === 0) {

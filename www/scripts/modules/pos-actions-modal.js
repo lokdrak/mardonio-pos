@@ -224,6 +224,9 @@ export function renderPosTableBarHtml({ isTakeaway, table, items, timing, timerT
           <input id="pos-takeaway-customer" type="text" class="form-input takeaway-name-input"
             placeholder="Nombre del cliente (opcional)" value="${escapeHtml(table.customerName || '')}">
         ` : `
+          <button type="button" id="pos-btn-scan-qr" class="btn-secondary" style="padding:7px 11px;">
+            QR
+          </button>
           <button type="button" id="pos-btn-merge-table" class="btn-secondary" style="padding:7px 11px;">
             ⊕ Juntar
           </button>

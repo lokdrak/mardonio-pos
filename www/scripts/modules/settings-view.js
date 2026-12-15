@@ -9,6 +9,7 @@ import { buildTestTicket } from '../services/escpos-builder.js';
 import { printEscPosPayload, testPrinterConnection } from '../services/printer-service.js';
 import { escapeHtml, formatMoney, showConfirmModal, showToast } from '../utils/ui-utils.js';
 import { openMenuEditorModal } from './menu-editor-modal.js';
+import { openTableQrPrintModal } from './table-qr-print-modal.js';
 
 function renderPrinterBox({ idPrefix, title, host, port, paperWidth }) {
   return `
@@ -131,6 +132,14 @@ export async function renderSettingsView({ container, onThemeChange, onSettingsU
             </div>
           `).join('')}
         </div>
+      </div>
+
+      <div class="card-box" style="grid-column: 1 / -1;">
+        <h3>QR para Mesas / Servilleteros</h3>
+        <p style="margin:0 0 10px; font-size:0.84rem; color:var(--muted);">
+          Genera e imprime los códigos QR con el logo de Mardonio para pegar en cada mesa o servilletero (medida ajustable en cm).
+        </p>
+        <button type="button" id="btn-open-table-qr-gen" class="btn-primary">Generar e Imprimir QR de Mesas</button>
       </div>
 
       <div class="card-box" style="grid-column: 1 / -1;">
@@ -305,6 +314,11 @@ export async function renderSettingsView({ container, onThemeChange, onSettingsU
         showToast(`Actualizado: ${res.item.name}`);
       }
       await renderSettingsView({ container, onThemeChange, onSettingsUpdated });
+      return;
+    }
+
+    if (e.target.closest('#btn-open-table-qr-gen')) {
+      openTableQrPrintModal({ settings });
       return;
     }
 

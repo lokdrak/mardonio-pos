@@ -22,16 +22,10 @@ import { openCheckoutModal } from './checkout-modal.js';
 import { openCustomAddonModal } from './custom-addon-modal.js';
 import { openCustomizeModal } from './customize-modal.js';
 import { openQuickStockModal } from './menu-editor-modal.js';
+import { openQrScannerFlow } from './qr-scanner-modal.js';
 import {
-  applyTableMerge,
-  areOptionsEqual,
-  buildMovedTable,
-  filterMenuItems,
-  openMergeTableModal,
-  openMoveTableModal,
-  openVoidItemModal,
-  renderPosLayoutHtml,
-  renderProductsGridHtml,
+  applyTableMerge, areOptionsEqual, buildMovedTable, filterMenuItems,
+  openMergeTableModal, openMoveTableModal, openVoidItemModal, renderPosLayoutHtml, renderProductsGridHtml,
 } from './pos-actions-modal.js';
 import { runSplitCheckFlow } from './split-check-modal.js';
 import { evaluateTableTiming, resetTableToFree } from './tables-view.js';
@@ -199,6 +193,14 @@ export async function renderPosView({ container, tableId, onBackToSalon, onSwitc
 
     if (e.target.closest('#pos-btn-back')) {
       onBackToSalon();
+      return;
+    }
+
+    if (e.target.closest('#pos-btn-scan-qr')) {
+      await openQrScannerFlow({
+        defaultTableId: table.id,
+        onLoaded: (id) => (onSwitchTable ? onSwitchTable(id) : paint()),
+      });
       return;
     }
 
@@ -451,12 +453,9 @@ export async function renderPosView({ container, tableId, onBackToSalon, onSwitc
         tableLabel: table.label, customerName: table.customerName || '', comandaNumber: table.comandaNumber,
         items: table.items, paperWidth: settings.kitchenPaperWidth, isReprint: true, autoCut: settings.autoCut,
       });
-
       await printEscPosPayload(payload, { target: 'kitchen', previewTitle: `Comanda Completa ${numStr} · ${table.label}` });
 
-      table.items.forEach((it) => {
-        it.sentToKitchen = true;
-      });
+      table.items.forEach((it) => { it.sentToKitchen = true; });
       if (table.status === 'esperando_atencion') {
         table.status = 'esperando_pedido';
         table.orderSentAt = Date.now();
@@ -480,8 +479,7 @@ export async function renderPosView({ container, tableId, onBackToSalon, onSwitc
     }
 
     if (e.target.closest('#pos-btn-precheck')) {
-      if (table.items.length === 0) return;
-      await printPrecheckTicket(table.items);
+      if (table.items.length > 0) await printPrecheckTicket(table.items);
       return;
     }
 
@@ -490,7 +488,6 @@ export async function renderPosView({ container, tableId, onBackToSalon, onSwitc
       const pendingKitchenCount = table.items.filter((it) => !it.sentToKitchen).length;
       const sale = await openCheckoutModal({ table, isTakeaway, pendingKitchenCount });
       if (!sale) return;
-
       await closeCurrentOrder();
       showToast(`${table.label} cobrada (${sale.metodo_pago}) · registrada en inventario y finanzas`);
       onBackToSalon();
