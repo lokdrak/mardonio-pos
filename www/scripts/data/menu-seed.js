@@ -10,7 +10,6 @@ export const STORE_INFO = {
 };
 
 export const DEFAULT_SETTINGS = {
-  printerMode: 'lan',
   kitchenPrinterHost: '192.168.1.200',
   kitchenPrinterPort: 9100,
   kitchenPaperWidth: 80,

@@ -340,11 +340,6 @@
   border: 1px solid var(--border-subtle);
 }
 
-.sale-row.voided {
-  opacity: 0.55;
-  text-decoration: line-through;
-}
-
 .menu-admin-row {
   display: flex;
   flex-wrap: wrap;

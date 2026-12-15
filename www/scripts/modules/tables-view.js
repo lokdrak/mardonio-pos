@@ -174,7 +174,8 @@ export async function renderTablesView({ container, onOpenTablePos, onOpenTakeaw
     const res = await openTakeawayQueueModal({ queue: takeawayQueue });
     if (!res) return;
     if (res.action === 'new') {
-      const created = createTakeawayOrder(takeawayQueue.length + 1);
+      const nextNum = takeawayQueue.reduce((max, o) => Math.max(max, Number(o.number) || 0), 0) + 1;
+      const created = createTakeawayOrder(nextNum);
       await saveTakeawayOrder(created);
       onOpenTakeaway(created.id);
     } else if (res.action === 'open' && res.id) {

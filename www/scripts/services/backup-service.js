@@ -63,9 +63,9 @@ export async function parseAndRestoreBackupJson(text) {
     }
   }
   for (const store of BACKUP_STORES) {
+    await clearStore(store);
     const records = parsed.data[store];
     if (!Array.isArray(records)) continue;
-    await clearStore(store);
     for (const record of records) {
       await putRecord(store, record);
     }

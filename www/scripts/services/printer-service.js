@@ -23,7 +23,7 @@ export function isNativePrinterAvailable() {
   return Boolean(getNativeLanPlugin());
 }
 
-export function showTicketPreviewModal(title, previewLines, { onRetry = null } = {}) {
+export function showTicketPreviewModal(title, previewLines, { onRetry = null, onRetrySuccess = null } = {}) {
   const backdrop = document.createElement('div');
   backdrop.className = 'modal-backdrop';
   const text = (previewLines || []).join('\n');
@@ -53,6 +53,7 @@ export function showTicketPreviewModal(title, previewLines, { onRetry = null } =
       btn.textContent = 'Reintentando...';
       const res = await onRetry();
       if (res && res.printed) {
+        if (typeof onRetrySuccess === 'function') await onRetrySuccess(res);
         showToast(`Impresión enviada (${title})`);
         backdrop.remove();
       } else {
@@ -108,7 +109,7 @@ export async function printEscPosPayload(payload, options = 'Vista previa') {
     showTicketPreviewModal(
       `${opts.previewTitle} (${targetLabel} · Respaldo)`,
       payload.previewLines,
-      { onRetry: attemptSend },
+      { onRetry: attemptSend, onRetrySuccess: opts.onRetrySuccess || null },
     );
   }
   return result;

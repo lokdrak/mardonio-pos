@@ -5,21 +5,6 @@ import { escapeHtml, formatMoney } from '../utils/ui-utils.js';
 
 const VOID_REASONS = ['Error mesera', 'Cliente cambió', 'Cliente se retiró', 'Sin stock'];
 
-export function createTakeawayTable() {
-  return {
-    id: 'takeaway',
-    number: 0,
-    label: 'Para Llevar',
-    customerName: '',
-    status: 'esperando_atencion',
-    seatedAt: Date.now(),
-    orderSentAt: null,
-    servedAt: null,
-    comandaNumber: null,
-    items: [],
-  };
-}
-
 export function areOptionsEqual(optsA = [], optsB = []) {
   if (optsA.length !== optsB.length) return false;
   return optsA.every((a, i) => optsB[i] && a.id === optsB[i].id && a.value === optsB[i].value);

@@ -88,7 +88,8 @@ export async function runTakeawayQueueFlow({
   const res = await openTakeawayQueueModal({ queue, activeId });
   if (!res) return;
   if (res.action === 'new') {
-    const created = createTakeawayOrder(queue.length + 1);
+    const nextNum = queue.reduce((max, o) => Math.max(max, Number(o.number) || 0), 0) + 1;
+    const created = createTakeawayOrder(nextNum);
     await saveTakeawayOrder(created);
     if (onSwitchTable) await onSwitchTable(created.id);
   } else if (res.action === 'open' && res.id && res.id !== activeId && onSwitchTable) {

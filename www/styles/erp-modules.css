@@ -181,27 +181,6 @@
   font-size: 0.84rem;
 }
 
-.erp-method-row {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding: 6px 0;
-}
-
-.erp-progress-track {
-  width: 100%;
-  height: 8px;
-  border-radius: 999px;
-  background: var(--tint-soft);
-  overflow: hidden;
-}
-
-.erp-progress-fill {
-  height: 100%;
-  border-radius: 999px;
-  background: var(--gold-bright);
-}
-
 .erp-arqueo-breakdown {
   display: flex;
   flex-direction: column;

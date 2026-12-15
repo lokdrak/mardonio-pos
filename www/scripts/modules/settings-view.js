@@ -151,7 +151,6 @@ export async function renderSettingsView({ container, onThemeChange, onSettingsU
 
   const collectSettingsFromForm = () => ({
     ...settings,
-    printerMode: 'lan',
     kitchenPrinterHost: container.querySelector('#cfg-k-host').value.trim() || '192.168.1.200',
     kitchenPrinterPort: Number(container.querySelector('#cfg-k-port').value) || 9100,
     kitchenPaperWidth: Number(container.querySelector('#cfg-k-paper').value) || 80,
@@ -250,7 +249,6 @@ export async function renderSettingsView({ container, onThemeChange, onSettingsU
         printerPort: port,
         paperWidth,
         autoCut: updated.autoCut,
-        mode: updated.printerMode,
       });
       await printEscPosPayload(payload, {
         target: isReceipt ? 'receipt' : 'kitchen',

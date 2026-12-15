@@ -127,8 +127,8 @@ async function navigateTo(view, tableId = null) {
     await renderSettingsView({
       container,
       onThemeChange: applyTheme,
-      onSettingsUpdated: (updated) => {
-        updatePrinterPill(updated);
+      onSettingsUpdated: () => {
+        updatePrinterPill();
       },
     });
   }
@@ -140,7 +140,7 @@ async function bootstrap() {
     await seedIfNeeded();
     const settings = await getSettings();
     applyTheme(settings.theme || 'light');
-    updatePrinterPill(settings);
+    updatePrinterPill();
 
     document.getElementById('topbar-nav')?.addEventListener('click', (e) => {
       const btn = e.target.closest('.nav-tab-btn');

@@ -79,10 +79,6 @@ export async function getRecipes() {
   return getAll('recipes');
 }
 
-export async function getRecipeByProduct(productId) {
-  return getByKey('recipes', productId);
-}
-
 export async function saveRecipe(productId, items = []) {
   const cleanItems = (items || [])
     .map((it) => ({
@@ -103,10 +99,6 @@ export async function saveRecipe(productId, items = []) {
   };
   await putRecord('recipes', record);
   return record;
-}
-
-export async function deleteRecipe(productId) {
-  await deleteRecord('recipes', productId);
 }
 
 export function calculateRecipeCost(recipe, ingredientsMap) {

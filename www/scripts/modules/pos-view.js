@@ -57,6 +57,7 @@ export async function renderPosView({ container, tableId, onBackToSalon, onSwitc
     return;
   }
 
+  let customerSaveTimer = null;
   const saveTable = () => (isTakeaway ? saveTakeawayOrder(table) : putRecord('tables', table));
   const ensureTableOccupied = () => {
     if (!isTakeaway && table.status === 'libre') {
@@ -157,7 +158,8 @@ export async function renderPosView({ container, tableId, onBackToSalon, onSwitc
   container.oninput = (e) => {
     if (e.target.id === 'pos-takeaway-customer') {
       table.customerName = e.target.value;
-      saveTable();
+      clearTimeout(customerSaveTimer);
+      customerSaveTimer = setTimeout(() => { saveTable(); }, 300);
       return;
     }
     if (e.target.id === 'pos-product-search') {
@@ -421,55 +423,45 @@ export async function renderPosView({ container, tableId, onBackToSalon, onSwitc
       return;
     }
 
-    if (e.target.closest('#pos-btn-send-kitchen')) {
-      const pending = table.items.filter((it) => !it.sentToKitchen);
-      if (pending.length === 0) return;
+    const sendKitchenOrder = async (isReprint) => {
+      const itemsToSend = isReprint ? table.items : table.items.filter((it) => !it.sentToKitchen);
+      if (itemsToSend.length === 0) return;
 
-      const isAddition = table.items.some((it) => it.sentToKitchen);
-      const comandaNumber = await getNextComandaNumber();
+      const comandaNumber = (isReprint && table.comandaNumber) ? table.comandaNumber : await getNextComandaNumber();
+      const numStr = formatComandaNumber(comandaNumber);
+      const isAddition = !isReprint && table.items.some((it) => it.sentToKitchen);
       const payload = buildKitchenTicket({
         tableLabel: table.label, customerName: table.customerName || '', comandaNumber,
-        items: pending, paperWidth: settings.kitchenPaperWidth, isAddition, autoCut: settings.autoCut,
+        items: itemsToSend, paperWidth: settings.kitchenPaperWidth, isAddition, isReprint, autoCut: settings.autoCut,
       });
-
-      const printRes = await printEscPosPayload(payload, { target: 'kitchen', previewTitle: `Comanda ${formatComandaNumber(comandaNumber)} · ${table.label}` });
-      if (!printRes.printed && !printRes.simulated) {
-        return;
-      }
-      pending.forEach((it) => { it.sentToKitchen = true; });
-      table.comandaNumber = comandaNumber;
-      table.status = 'esperando_pedido';
-      table.orderSentAt = Date.now();
-      clearAlertCooldown(`wait-${table.id}`);
-      clearAlertCooldown(`kitchen-${table.id}`);
-      await saveTable();
-      showToast(`Comanda ${formatComandaNumber(comandaNumber)} enviada · cronómetro de cocina iniciado`);
-      paint();
-      return;
-    }
-
-    if (e.target.closest('#pos-btn-reprint-kitchen')) {
-      if (table.items.length === 0) return;
-      if (!table.comandaNumber) table.comandaNumber = await getNextComandaNumber();
-      const numStr = formatComandaNumber(table.comandaNumber);
-      const payload = buildKitchenTicket({
-        tableLabel: table.label, customerName: table.customerName || '', comandaNumber: table.comandaNumber,
-        items: table.items, paperWidth: settings.kitchenPaperWidth, isReprint: true, autoCut: settings.autoCut,
+      const finalize = async () => {
+        itemsToSend.forEach((it) => { it.sentToKitchen = true; });
+        table.comandaNumber = comandaNumber;
+        if (!isReprint || table.status === 'esperando_atencion') {
+          table.status = 'esperando_pedido';
+          table.orderSentAt = Date.now();
+        }
+        clearAlertCooldown(`wait-${table.id}`);
+        clearAlertCooldown(`kitchen-${table.id}`);
+        await saveTable();
+        showToast(isReprint
+          ? `Comanda completa ${numStr} enviada a cocina`
+          : `Comanda ${numStr} enviada · cronómetro de cocina iniciado`);
+        paint();
+      };
+      const previewTitle = isReprint
+        ? `Comanda Completa ${numStr} · ${table.label}`
+        : `Comanda ${numStr} · ${table.label}`;
+      const printRes = await printEscPosPayload(payload, {
+        target: 'kitchen',
+        previewTitle,
+        onRetrySuccess: finalize,
       });
-      await printEscPosPayload(payload, { target: 'kitchen', previewTitle: `Comanda Completa ${numStr} · ${table.label}` });
+      if (printRes.printed || printRes.simulated) await finalize();
+    };
 
-      table.items.forEach((it) => { it.sentToKitchen = true; });
-      if (table.status === 'esperando_atencion') {
-        table.status = 'esperando_pedido';
-        table.orderSentAt = Date.now();
-      }
-      clearAlertCooldown(`wait-${table.id}`);
-      clearAlertCooldown(`kitchen-${table.id}`);
-      await saveTable();
-      showToast(`Comanda completa ${numStr} enviada a cocina`);
-      paint();
-      return;
-    }
+    if (e.target.closest('#pos-btn-send-kitchen')) { await sendKitchenOrder(false); return; }
+    if (e.target.closest('#pos-btn-reprint-kitchen')) { await sendKitchenOrder(true); return; }
 
     if (e.target.closest('#pos-btn-served')) {
       table.status = 'servida';

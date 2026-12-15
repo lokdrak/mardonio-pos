@@ -78,7 +78,9 @@ public class LanPrinterPlugin extends Plugin {
             for (int attempt = 1; attempt <= maxAttempts; attempt++) {
                 Socket socket = null;
                 try {
-                    socket = createWifiPreferredSocket();
+                    socket = (attempt == maxAttempts && maxAttempts > 1)
+                        ? new Socket()
+                        : createWifiPreferredSocket();
                     socket.connect(new InetSocketAddress(host, port), timeoutMs);
                     socket.setSoTimeout(timeoutMs);
                     socket.setTcpNoDelay(true);
@@ -145,5 +147,10 @@ public class LanPrinterPlugin extends Plugin {
                 closeQuietly(socket);
             }
         });
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        executor.shutdownNow();
     }
 }

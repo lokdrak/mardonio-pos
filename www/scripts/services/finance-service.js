@@ -98,13 +98,6 @@ export function extractSalePaymentSplit(sale) {
   return { efectivo: 0, tarjeta: 0, yape: 0, plin: 0, otros: total };
 }
 
-export async function getExpenses({ period = 'hoy', specificDate = '', category = 'todos' } = {}) {
-  const all = await getAll('expenses');
-  const byPeriod = filterByPeriod(all, { period, specificDate });
-  if (!category || category === 'todos') return byPeriod;
-  return byPeriod.filter((e) => e.category === category);
-}
-
 export async function saveExpense(data) {
   const now = new Date();
   const fecha = data.fecha || now.toISOString();
@@ -297,16 +290,17 @@ export async function getFinanceSummary({
   insumosPurchases = roundMoney(insumosPurchases);
   operatingExpenses = roundMoney(operatingExpenses);
 
-  const grossProfit = roundMoney(totalSales - totalCogs);
-  const netProfit = roundMoney(totalSales - totalCogs - operatingExpenses);
-  const cashFlowNet = roundMoney(totalSales - totalExpenses);
-  const netMarginPct = totalSales > 0 ? Math.round((netProfit / totalSales) * 1000) / 10 : 0;
-  const avgTicket = activeSales.length > 0 ? roundMoney(totalSales / activeSales.length) : 0;
-
   const culqiFeePct = Math.max(0, Number(settings?.culqiFeePct) || 0);
   const tarjetaBruto = roundMoney(byMethod.Tarjeta);
   const culqiFeeAmount = roundMoney(tarjetaBruto * (culqiFeePct / 100));
   const culqiNetAmount = roundMoney(tarjetaBruto - culqiFeeAmount);
+
+  const grossProfit = roundMoney(totalSales - totalCogs);
+  const netProfit = roundMoney(totalSales - totalCogs - operatingExpenses - culqiFeeAmount);
+  const cashFlowNet = roundMoney(totalSales - totalExpenses);
+  const netMarginPct = totalSales > 0 ? Math.round((netProfit / totalSales) * 1000) / 10 : 0;
+  const avgTicket = activeSales.length > 0 ? roundMoney(totalSales / activeSales.length) : 0;
+
   const { isSingleDay, timeSeries } = buildTimeSeries(activeSales, periodExpenses, filterOpts);
 
   return {

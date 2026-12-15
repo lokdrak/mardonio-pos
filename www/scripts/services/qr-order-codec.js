@@ -116,6 +116,7 @@ function mapOptionsForProduct(product, rawOptStrings = []) {
 export function mapQrOrderToPosItems(decoded, menuItems = []) {
   const byId = new Map(menuItems.map((m) => [m.id, m]));
   const items = [];
+  let orderNoteAttached = false;
 
   for (const entry of decoded.rawItems || []) {
     if (!Array.isArray(entry) || !entry[0]) continue;
@@ -143,7 +144,9 @@ export function mapQrOrderToPosItems(decoded, menuItems = []) {
 
     const { mappedOptions, extraPrice, leftoverNotes } = mapOptionsForProduct(product, optStrings);
     const basePrice = Number(product.price) || 0;
-    const combinedNote = [itemNote, ...leftoverNotes, decoded.orderNote ? `Mesa: ${decoded.orderNote}` : '']
+    const orderNotePart = decoded.orderNote && !orderNoteAttached ? `Mesa: ${decoded.orderNote}` : '';
+    if (orderNotePart) orderNoteAttached = true;
+    const combinedNote = [itemNote, ...leftoverNotes, orderNotePart]
       .filter(Boolean)
       .join(' · ');
 

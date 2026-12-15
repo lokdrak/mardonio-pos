@@ -347,13 +347,6 @@ textarea {
   color: var(--muted);
 }
 
-.egreso-form-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr auto;
-  gap: 8px;
-  margin-bottom: 10px;
-}
-
 .new-prod-form-grid {
   display: grid;
   grid-template-columns: 2fr 1fr 1fr auto;
