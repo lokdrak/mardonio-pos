@@ -70,7 +70,9 @@ function mapOptionsForProduct(product, rawOptStrings = []) {
   for (const group of groups) {
     if (group.type === 'addon') {
       const prefix = normalizeText(group.choiceLabel);
-      const matchIdx = optStrings.findIndex((opt, idx) => !consumed.has(idx) && normalizeText(opt).startsWith(prefix));
+      const matchIdx = optStrings.findIndex(
+        (opt, idx) => !consumed.has(idx) && normalizeText(String(opt || '').split('(')[0]) === prefix,
+      );
       if (matchIdx !== -1) {
         consumed.add(matchIdx);
         const addonCost = Number(group.extraPrice) || 0;

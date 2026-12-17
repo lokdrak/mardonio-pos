@@ -211,12 +211,15 @@ export async function seedIfNeeded() {
     for (const item of MENU_ITEMS) {
       if (!existingMap.has(item.id)) {
         await putRecord('menu_items', item);
-      } else if (prevVersion < 6 && (item.id === 'taper-para-llevar' || item.id === 'vaso-para-llevar')) {
+      } else if (prevVersion < 9) {
         const existing = existingMap.get(item.id);
-        await putRecord('menu_items', { ...existing, price: 2.0 });
-      } else if (prevVersion < 8 && item.id === 'frozen-maracuya-1l') {
-        const existing = existingMap.get(item.id);
-        await putRecord('menu_items', { ...existing, price: 19.0 });
+        await putRecord('menu_items', {
+          ...existing,
+          name: item.name,
+          price: item.price,
+          category: item.category,
+          optionGroup: item.optionGroup,
+        });
       }
     }
     savedSettings.catalogVersion = DEFAULT_SETTINGS.catalogVersion;
