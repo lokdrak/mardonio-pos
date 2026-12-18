@@ -9,7 +9,7 @@ export const STORE_INFO = {
   currency: 'S/',
 };
 
-export const APP_VERSION = '1.1.11';
+export const APP_VERSION = '1.1.12';
 export const UPDATE_REPO = 'lokdrak/mardonio-pos';
 
 export const DEFAULT_SETTINGS = {
@@ -25,7 +25,7 @@ export const DEFAULT_SETTINGS = {
   soundEnabled: true,
   autoCut: true,
   theme: 'light',
-  catalogVersion: 10,
+  catalogVersion: 11,
   salonVersion: 2,
   kitchenTicketSeq: 0,
   culqiFeePct: 0,
@@ -150,7 +150,7 @@ export const MENU_ITEMS = [
   { id: 'cafe-americano', category: 'cafes', name: 'Americano', price: 10.0, available: true, optionGroup: 'cafe-caliente' },
   { id: 'cafe-americano-frio', category: 'cafes', name: 'Americano Frío', price: 12.0, available: true, optionGroup: 'cafe-frio' },
   { id: 'capuchino', category: 'cafes', name: 'Capuchino', price: 15.0, available: true, optionGroup: 'cafe-caliente' },
-  { id: 'frappe-cafe-comercial', category: 'frappes', name: 'Frappe', price: 10.0, available: true, optionGroup: 'frappe' },
+  { id: 'frappe-cafe-comercial', category: 'frappes', name: 'Frappe', price: 12.0, available: true, optionGroup: 'frappe' },
   { id: 'pasion-coffee', category: 'frappes', name: 'Passion Coffee', price: 15.0, available: true, optionGroup: 'frappe' },
   { id: 'frappe-cafe', category: 'frappes', name: 'Frappe Especialidad', price: 15.0, available: true, optionGroup: 'frappe' },
   { id: 'frappe-passion-especialidad', category: 'frappes', name: 'Frappe Passion Coffee', price: 20.0, available: true, optionGroup: 'frappe' },
