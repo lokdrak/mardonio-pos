@@ -1,12 +1,13 @@
 /**
  * Vista Ajustes: 2 Impresoras LAN (Cocina + Recepción), cronómetros/alertas y carta rápida.
  */
-import { MENU_CATEGORIES, OPTION_PRESETS } from '../data/menu-seed.js';
+import { APP_VERSION, MENU_CATEGORIES, OPTION_PRESETS } from '../data/menu-seed.js';
 import { playKitchenAlert, playWaitAlert } from '../services/alarm-service.js';
 import { exportFullBackupJson, parseAndRestoreBackupJson } from '../services/backup-service.js';
 import { deleteRecord, getAll, getSettings, putRecord, saveSettings } from '../services/db-service.js';
 import { buildTestTicket } from '../services/escpos-builder.js';
 import { printEscPosPayload, testPrinterConnection } from '../services/printer-service.js';
+import { checkForAppUpdate } from '../services/update-service.js';
 import { escapeHtml, formatMoney, showConfirmModal, showToast } from '../utils/ui-utils.js';
 import { openMenuEditorModal } from './menu-editor-modal.js';
 import { openTableQrPrintModal } from './table-qr-print-modal.js';
@@ -145,6 +146,14 @@ export async function renderSettingsView({ container, onThemeChange, onSettingsU
           <button type="button" id="btn-import-backup" class="btn-secondary">⬆ Restaurar Respaldo JSON</button>
           <input id="input-import-backup" type="file" accept=".json,application/json" hidden>
         </div>
+      </div>
+
+      <div class="card-box" style="grid-column: 1 / -1;">
+        <h3>Actualizaciones de la App</h3>
+        <p style="margin:0 0 10px; font-size:0.84rem; color:var(--muted);">
+          Versión instalada: <strong>v${escapeHtml(APP_VERSION)}</strong>
+        </p>
+        <button type="button" id="btn-check-app-update" class="btn-secondary">Buscar actualizaciones</button>
       </div>
     </div>
   `;
@@ -310,6 +319,19 @@ export async function renderSettingsView({ container, onThemeChange, onSettingsU
 
     if (e.target.closest('#btn-open-table-qr-gen')) {
       openTableQrPrintModal({ settings });
+      return;
+    }
+
+    const updateBtn = e.target.closest('#btn-check-app-update');
+    if (updateBtn) {
+      updateBtn.disabled = true;
+      updateBtn.textContent = 'Buscando...';
+      try {
+        await checkForAppUpdate({ silent: false, force: true });
+      } finally {
+        updateBtn.disabled = false;
+        updateBtn.textContent = 'Buscar actualizaciones';
+      }
       return;
     }
 

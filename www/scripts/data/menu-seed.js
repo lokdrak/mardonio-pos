@@ -9,6 +9,9 @@ export const STORE_INFO = {
   currency: 'S/',
 };
 
+export const APP_VERSION = '1.1.11';
+export const UPDATE_REPO = 'lokdrak/mardonio-pos';
+
 export const DEFAULT_SETTINGS = {
   kitchenPrinterHost: '192.168.1.200',
   kitchenPrinterPort: 9100,

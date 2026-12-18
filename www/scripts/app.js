@@ -3,6 +3,7 @@
  */
 import { getSettings, saveSettings, seedIfNeeded } from './services/db-service.js';
 import { isNativePrinterAvailable } from './services/printer-service.js';
+import { checkForAppUpdate } from './services/update-service.js';
 import { renderPosView } from './modules/pos-view.js';
 import { renderDailySummaryView } from './modules/sales-caja-view.js';
 import { renderSettingsView } from './modules/settings-view.js';
@@ -193,6 +194,8 @@ async function bootstrap() {
     await runTick();
     if (tickerHandle) clearInterval(tickerHandle);
     tickerHandle = setInterval(runTick, 1000);
+
+    checkForAppUpdate({ silent: true }).catch(() => {});
   } catch (err) {
     console.error('Error iniciando Mardonio POS:', err);
     showToast('Error al inicializar la base local', 'error');
