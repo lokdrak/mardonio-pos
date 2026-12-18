@@ -22,7 +22,7 @@ export const DEFAULT_SETTINGS = {
   soundEnabled: true,
   autoCut: true,
   theme: 'light',
-  catalogVersion: 9,
+  catalogVersion: 10,
   salonVersion: 2,
   kitchenTicketSeq: 0,
   culqiFeePct: 0,
@@ -43,6 +43,7 @@ export const OPTION_PRESETS = {
   ],
   'sanguche-clasico': [
     { id: 'salsa', label: 'Salsa criolla', choices: ['Con salsa', 'Salsa aparte', 'Sin salsa'], default: 'Con salsa' },
+    { id: 'aji', label: 'Ají', choices: ['Ají aparte', 'Con ají', 'Sin ají'], default: 'Ají aparte' },
   ],
   'cafe-caliente': [
     { id: 'azucar', label: 'Azúcar', choices: ['Sin azúcar', 'Poco azúcar', 'Azúcar aparte', 'Con azúcar'], default: 'Sin azúcar' },
@@ -103,7 +104,7 @@ export const PACKAGING_ADDONS = {
 
 export function getPackagingAddonsForCategory(category) {
   if (category === 'sanguches' || category === 'kilos') return [PACKAGING_ADDONS.taper];
-  if (category === 'cafes' || category === 'jugos') return [PACKAGING_ADDONS.vaso];
+  if (['cafes', 'frappes', 'tes', 'jugos', 'cremoladas'].includes(category)) return [PACKAGING_ADDONS.vaso];
   if (category === 'promos') return [PACKAGING_ADDONS.taper, PACKAGING_ADDONS.vaso];
   return [];
 }
@@ -114,7 +115,10 @@ export const MENU_CATEGORIES = [
   { id: 'sanguches', label: 'Sánguches' },
   { id: 'kilos', label: 'Porciones' },
   { id: 'cafes', label: 'Cafés' },
-  { id: 'jugos', label: 'Jugos y Cremoladas' },
+  { id: 'frappes', label: 'Frappes' },
+  { id: 'tes', label: 'Tés e Infusiones' },
+  { id: 'jugos', label: 'Jugos' },
+  { id: 'cremoladas', label: 'Cremoladas' },
   { id: 'adicionales', label: 'Adicionales' },
 ];
 
@@ -143,28 +147,28 @@ export const MENU_ITEMS = [
   { id: 'cafe-americano', category: 'cafes', name: 'Americano', price: 10.0, available: true, optionGroup: 'cafe-caliente' },
   { id: 'cafe-americano-frio', category: 'cafes', name: 'Americano Frío', price: 12.0, available: true, optionGroup: 'cafe-frio' },
   { id: 'capuchino', category: 'cafes', name: 'Capuchino', price: 15.0, available: true, optionGroup: 'cafe-caliente' },
-  { id: 'frappe-cafe-comercial', category: 'cafes', name: 'Frappe', price: 10.0, available: true, optionGroup: 'frappe' },
-  { id: 'pasion-coffee', category: 'cafes', name: 'Passion Coffee', price: 15.0, available: true, optionGroup: 'frappe' },
-  { id: 'frappe-cafe', category: 'cafes', name: 'Frappe Especialidad', price: 15.0, available: true, optionGroup: 'frappe' },
-  { id: 'frappe-passion-especialidad', category: 'cafes', name: 'Frappe Passion Coffee', price: 20.0, available: true, optionGroup: 'frappe' },
-  { id: 'jarrita-te', category: 'cafes', name: 'Jarrita de Té', price: 12.0, available: true, optionGroup: 'cafe-caliente' },
+  { id: 'frappe-cafe-comercial', category: 'frappes', name: 'Frappe', price: 10.0, available: true, optionGroup: 'frappe' },
+  { id: 'pasion-coffee', category: 'frappes', name: 'Passion Coffee', price: 15.0, available: true, optionGroup: 'frappe' },
+  { id: 'frappe-cafe', category: 'frappes', name: 'Frappe Especialidad', price: 15.0, available: true, optionGroup: 'frappe' },
+  { id: 'frappe-passion-especialidad', category: 'frappes', name: 'Frappe Passion Coffee', price: 20.0, available: true, optionGroup: 'frappe' },
+  { id: 'jarrita-te', category: 'tes', name: 'Jarrita de Té', price: 12.0, available: true, optionGroup: 'cafe-caliente' },
+  { id: 'te-helado', category: 'tes', name: 'Té Helado', price: 12.0, available: true, optionGroup: 'cafe-frio' },
+  { id: 'te-frozen', category: 'tes', name: 'Té Frozen', price: 12.0, available: true, optionGroup: 'frozen' },
   { id: 'jugo-surtido', category: 'jugos', name: 'Jugo Surtido (14 oz)', price: 10.0, available: true, optionGroup: 'jugos' },
   { id: 'jugo-papaya', category: 'jugos', name: 'Jugo de Papaya (14 oz)', price: 10.0, available: true, optionGroup: 'jugos' },
   { id: 'jugo-pina', category: 'jugos', name: 'Jugo de Piña (14 oz)', price: 10.0, available: true, optionGroup: 'jugos' },
   { id: 'jugo-fresa', category: 'jugos', name: 'Jugo de Fresa (14 oz)', price: 15.0, available: true, optionGroup: 'jugos' },
   { id: 'jugo-fresa-leche', category: 'jugos', name: 'Jugo de Fresa con Leche (14 oz)', price: 20.0, available: true, optionGroup: 'jugos' },
   { id: 'jugo-especial', category: 'jugos', name: 'Jugo Especial (14 oz)', price: 20.0, available: true, optionGroup: 'jugos' },
-  { id: 'cremolada-surtido', category: 'jugos', name: 'Cremolada Surtido', price: 12.0, available: true, optionGroup: 'frozen' },
-  { id: 'cremolada-maracuya', category: 'jugos', name: 'Cremolada de Maracuyá', price: 12.0, available: true, optionGroup: 'frozen' },
-  { id: 'cremolada-pina', category: 'jugos', name: 'Cremolada de Piña', price: 14.0, available: true, optionGroup: 'frozen' },
-  { id: 'cremolada-fresa', category: 'jugos', name: 'Cremolada de Fresa', price: 18.0, available: true, optionGroup: 'frozen' },
-  { id: 'cremolada-fresa-leche', category: 'jugos', name: 'Cremolada de Fresa con Leche', price: 20.0, available: true, optionGroup: 'frozen' },
+  { id: 'cremolada-surtido', category: 'cremoladas', name: 'Cremolada Surtido', price: 12.0, available: true, optionGroup: 'frozen' },
+  { id: 'cremolada-maracuya', category: 'cremoladas', name: 'Cremolada de Maracuyá', price: 12.0, available: true, optionGroup: 'frozen' },
+  { id: 'cremolada-pina', category: 'cremoladas', name: 'Cremolada de Piña', price: 14.0, available: true, optionGroup: 'frozen' },
+  { id: 'cremolada-fresa', category: 'cremoladas', name: 'Cremolada de Fresa', price: 18.0, available: true, optionGroup: 'frozen' },
+  { id: 'cremolada-fresa-leche', category: 'cremoladas', name: 'Cremolada de Fresa con Leche', price: 20.0, available: true, optionGroup: 'frozen' },
   { id: 'maracuya-medio-litro', category: 'jugos', name: 'Maracuyá (1/2 Litro)', price: 8.0, available: true, optionGroup: 'jugos' },
   { id: 'maracuya-1l', category: 'jugos', name: 'Maracuyá (1 Litro)', price: 15.0, available: true, optionGroup: 'jugos' },
   { id: 'frozen-maracuya-medio-litro', category: 'jugos', name: 'Frozen de Maracuyá (1/2 Litro)', price: 12.0, available: true, optionGroup: 'frozen' },
   { id: 'frozen-maracuya-1l', category: 'jugos', name: 'Frozen de Maracuyá (1 Litro)', price: 19.0, available: true, optionGroup: 'frozen' },
-  { id: 'te-helado', category: 'jugos', name: 'Té Helado', price: 12.0, available: true, optionGroup: 'cafe-frio' },
-  { id: 'te-frozen', category: 'jugos', name: 'Té Frozen', price: 12.0, available: true, optionGroup: 'frozen' },
   { id: 'extra-salsa-criolla', category: 'adicionales', name: 'Cebolla / Salsa criolla', price: 2.0, available: true, optionGroup: '' },
   { id: 'taper-para-llevar', category: 'adicionales', name: 'Táper para llevar', price: 2.0, available: true, optionGroup: '' },
   { id: 'vaso-para-llevar', category: 'adicionales', name: 'Vaso para llevar', price: 2.0, available: true, optionGroup: '' },

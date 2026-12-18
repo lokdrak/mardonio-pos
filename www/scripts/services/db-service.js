@@ -211,7 +211,7 @@ export async function seedIfNeeded() {
     for (const item of MENU_ITEMS) {
       if (!existingMap.has(item.id)) {
         await putRecord('menu_items', item);
-      } else if (prevVersion < 9) {
+      } else if (prevVersion < 10) {
         const existing = existingMap.get(item.id);
         await putRecord('menu_items', {
           ...existing,
