@@ -220,7 +220,10 @@ export async function seedIfNeeded() {
           category: item.category,
           optionGroup: item.optionGroup,
         });
-      } else if (prevVersion < 13 && item.id === 'frappe-cafe-comercial') {
+      } else if (
+        (prevVersion < 13 && item.id === 'frappe-cafe-comercial') ||
+        (prevVersion < 14 && item.id === 'frappe-cafe')
+      ) {
         const existing = existingMap.get(item.id);
         await putRecord('menu_items', {
           ...existing,

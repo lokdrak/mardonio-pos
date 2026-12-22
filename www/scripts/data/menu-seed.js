@@ -9,7 +9,7 @@ export const STORE_INFO = {
   currency: 'S/',
 };
 
-export const APP_VERSION = '1.1.14';
+export const APP_VERSION = '1.1.15';
 export const UPDATE_REPO = 'lokdrak/mardonio-pos';
 
 export const DEFAULT_SETTINGS = {
@@ -25,7 +25,7 @@ export const DEFAULT_SETTINGS = {
   soundEnabled: true,
   autoCut: true,
   theme: 'light',
-  catalogVersion: 13,
+  catalogVersion: 14,
   salonVersion: 2,
   kitchenTicketSeq: 0,
   culqiFeePct: 0,
@@ -152,7 +152,7 @@ export const MENU_ITEMS = [
   { id: 'capuchino', category: 'cafes', name: 'Capuchino', price: 15.0, available: true, optionGroup: 'cafe-caliente' },
   { id: 'frappe-cafe-comercial', category: 'frappes', name: 'Frappe', price: 12.0, available: true, optionGroup: 'frappe' },
   { id: 'pasion-coffee', category: 'frappes', name: 'Passion Coffee', price: 15.0, available: true, optionGroup: 'frappe' },
-  { id: 'frappe-cafe', category: 'frappes', name: 'Frappe Especialidad', price: 15.0, available: true, optionGroup: 'frappe' },
+  { id: 'frappe-cafe', category: 'frappes', name: 'Frappe Especialidad', price: 20.0, available: true, optionGroup: 'frappe' },
   { id: 'frappe-passion-especialidad', category: 'frappes', name: 'Frappe Passion Coffee', price: 20.0, available: true, optionGroup: 'frappe' },
   { id: 'jarrita-te', category: 'tes', name: 'Jarrita de Té', price: 12.0, available: true, optionGroup: 'cafe-caliente' },
   { id: 'te-helado', category: 'tes', name: 'Té Helado', price: 12.0, available: true, optionGroup: 'cafe-frio' },
