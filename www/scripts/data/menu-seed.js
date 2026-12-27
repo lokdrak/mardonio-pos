@@ -9,7 +9,7 @@ export const STORE_INFO = {
   currency: 'S/',
 };
 
-export const APP_VERSION = '1.1.15';
+export const APP_VERSION = '1.1.16';
 export const UPDATE_REPO = 'lokdrak/mardonio-pos';
 
 export const DEFAULT_SETTINGS = {
@@ -25,7 +25,7 @@ export const DEFAULT_SETTINGS = {
   soundEnabled: true,
   autoCut: true,
   theme: 'light',
-  catalogVersion: 14,
+  catalogVersion: 15,
   salonVersion: 2,
   kitchenTicketSeq: 0,
   culqiFeePct: 0,
@@ -128,15 +128,11 @@ export const MENU_CATEGORIES = [
 export const MENU_ITEMS = [
   { id: 'combo-mardonio', category: 'promos', name: 'Pan con Chicharrón + Café', price: 20.0, available: true, optionGroup: 'sanguche-chicharron' },
   { id: 'pan-chicharron', category: 'sanguches', name: 'Pan con Chicharrón', price: 20.0, available: true, optionGroup: 'sanguche-chicharron' },
-  { id: 'pan-jamon-casa', category: 'sanguches', name: 'Pan con Jamón de la Casa', price: 22.0, available: true, optionGroup: 'sanguche-clasico' },
   { id: 'pan-jamon-pais', category: 'sanguches', name: 'Pan con Jamón del País', price: 25.0, available: true, optionGroup: 'sanguche-clasico' },
   { id: 'pan-asado', category: 'sanguches', name: 'Pan con Asado', price: 25.0, available: true, optionGroup: 'sanguche-clasico' },
   { id: 'chicharron-1kg', category: 'kilos', name: 'Chicharrón (1 Kg)', price: 100.0, available: true, optionGroup: '' },
   { id: 'chicharron-medio-kg', category: 'kilos', name: 'Chicharrón (1/2 Kg)', price: 55.0, available: true, optionGroup: '' },
   { id: 'chicharron-cuarto-kg', category: 'kilos', name: 'Chicharrón (1/4 Kg)', price: 30.0, available: true, optionGroup: '' },
-  { id: 'jamon-casa-1kg', category: 'kilos', name: 'Jamón de la Casa (1 Kg)', price: 120.0, available: true, optionGroup: '' },
-  { id: 'jamon-casa-medio-kg', category: 'kilos', name: 'Jamón de la Casa (1/2 Kg)', price: 65.0, available: true, optionGroup: '' },
-  { id: 'jamon-casa-cuarto-kg', category: 'kilos', name: 'Jamón de la Casa (1/4 Kg)', price: 35.0, available: true, optionGroup: '' },
   { id: 'jamon-pais-1kg', category: 'kilos', name: 'Jamón del País (1 Kg)', price: 130.0, available: true, optionGroup: '' },
   { id: 'jamon-pais-medio-kg', category: 'kilos', name: 'Jamón del País (1/2 Kg)', price: 70.0, available: true, optionGroup: '' },
   { id: 'jamon-pais-cuarto-kg', category: 'kilos', name: 'Jamón del País (1/4 Kg)', price: 35.0, available: true, optionGroup: '' },
@@ -156,7 +152,6 @@ export const MENU_ITEMS = [
   { id: 'frappe-passion-especialidad', category: 'frappes', name: 'Frappe Passion Coffee', price: 20.0, available: true, optionGroup: 'frappe' },
   { id: 'jarrita-te', category: 'tes', name: 'Jarrita de Té', price: 12.0, available: true, optionGroup: 'cafe-caliente' },
   { id: 'te-helado', category: 'tes', name: 'Té Helado', price: 12.0, available: true, optionGroup: 'cafe-frio' },
-  { id: 'te-frozen', category: 'tes', name: 'Té Frozen', price: 12.0, available: true, optionGroup: 'frozen' },
   { id: 'jugo-surtido', category: 'jugos', name: 'Jugo Surtido (14 oz)', price: 10.0, available: true, optionGroup: 'jugos' },
   { id: 'jugo-papaya', category: 'jugos', name: 'Jugo de Papaya (14 oz)', price: 10.0, available: true, optionGroup: 'jugos' },
   { id: 'jugo-pina', category: 'jugos', name: 'Jugo de Piña (14 oz)', price: 10.0, available: true, optionGroup: 'jugos' },
@@ -169,9 +164,6 @@ export const MENU_ITEMS = [
   { id: 'cremolada-fresa', category: 'cremoladas', name: 'Cremolada de Fresa', price: 18.0, available: true, optionGroup: 'frozen' },
   { id: 'cremolada-fresa-leche', category: 'cremoladas', name: 'Cremolada de Fresa con Leche', price: 20.0, available: true, optionGroup: 'frozen' },
   { id: 'maracuya-medio-litro', category: 'jugos', name: 'Maracuyá (1/2 Litro)', price: 8.0, available: true, optionGroup: 'jugos' },
-  { id: 'maracuya-1l', category: 'jugos', name: 'Maracuyá (1 Litro)', price: 15.0, available: true, optionGroup: 'jugos' },
-  { id: 'frozen-maracuya-medio-litro', category: 'jugos', name: 'Frozen de Maracuyá (1/2 Litro)', price: 12.0, available: true, optionGroup: 'frozen' },
-  { id: 'frozen-maracuya-1l', category: 'jugos', name: 'Frozen de Maracuyá (1 Litro)', price: 19.0, available: true, optionGroup: 'frozen' },
   { id: 'extra-salsa-criolla', category: 'adicionales', name: 'Cebolla / Salsa criolla', price: 2.0, available: true, optionGroup: '' },
   { id: 'taper-para-llevar', category: 'adicionales', name: 'Táper para llevar', price: 2.0, available: true, optionGroup: '' },
   { id: 'vaso-para-llevar', category: 'adicionales', name: 'Vaso para llevar', price: 2.0, available: true, optionGroup: '' },

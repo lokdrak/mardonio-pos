@@ -231,6 +231,23 @@ export async function seedIfNeeded() {
         });
       }
     }
+    if (prevVersion < 15) {
+      const removedIds = [
+        'te-frozen',
+        'frozen-maracuya-medio-litro',
+        'frozen-maracuya-1l',
+        'pan-jamon-casa',
+        'jamon-casa-1kg',
+        'jamon-casa-medio-kg',
+        'jamon-casa-cuarto-kg',
+        'maracuya-1l',
+      ];
+      for (const id of removedIds) {
+        if (existingMap.has(id)) {
+          await deleteRecord('menu_items', id);
+        }
+      }
+    }
     savedSettings.catalogVersion = DEFAULT_SETTINGS.catalogVersion;
     await putRecord('settings', { key: 'app_config', value: { ...DEFAULT_SETTINGS, ...savedSettings } });
   }
